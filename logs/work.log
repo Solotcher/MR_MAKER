@@ -1,0 +1,19 @@
+# MRM 프로젝트 작업 로그 (work.log)
+
+---
+[2026-11-27 17:41:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: subagent/librarian(기술 스택 검증 결과 수신), write/edit(계획 문서·로그 작성), skill(writing-plans 셀프 리뷰)
+TYPE: 프로젝트 계획 문서 작성 (Phase 1 MVP)
+TARGET: docs/superpowers/plans/2026-11-27-studiostem-mvp.md
+DESCRIPTION: writing-plans 스킬 형식으로 Phase 1(MVP) 구현 계획 작성. 스파이크 1개 + 태스크 9개(TDD 5스텝 구조). 검증된 스택: onnxruntime-directml 1.24.4 + demucs-onnx 0.3.4(htdemucs_6s/karaoke ONNX 프리빌트) + PySide6 6.12.0 + imageio-ffmpeg 0.8.1. 셀프 리뷰에서 FR-02-3 우선순위 변경 누락·SeparationFn 미정의 갭 2건 발견 후 수정. Phase 2/3은 별도 계획으로 분리 명시. librarian 미확인 사항(AMD FP16 이슈 링크, DML 실측 성능)은 Task 1 스파이크로 전환.
+RESULT: 성공(계획 문서 저장 완료, 사용자 검토 대기)
+
+---
+[2026-11-27 17:22:30]
+MODEL: z-ai/glm-5.3-flash
+MCP: read(파일 읽기), skill(writing-plans), subagent/librarian(기술 스택 검증 조사 백그라운드 실행), write/edit(로그 기록), shell(시각 확인)
+TYPE: PRD 분석 및 프로젝트 계획 수립 (읽기 전용 조사·분석)
+TARGET: windows_ai_mr_prd.md, C:\Users\User\.gemini\rules_mcp_logging.md(표 등록)
+DESCRIPTION: StudioStem AI PRD(v1.0) 전문 분석. Phase 1~3 범위, FR-01~05, NFR-01~03, 아키텍처(하이브리드 CPU STFT + ONNX Runtime DirectML 추론), 리스크 3건 파악. writing-plans 스킬 로드 후 계획 작성 진행. 핵심 기술 스택 검증을 librarian 서브에이전트에 위임해 병행.
+RESULT: 성공(분석 완료)

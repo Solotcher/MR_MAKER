@@ -1,0 +1,18 @@
+# SDD 스크래치 워크스페이스
+.superpowers/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# 빌드 산출물
+dist/
+build/
+
+# 모델 자산(수백 MB) — 빌드 시 별도 배치, git 미추적
+assets/models/*.onnx
+
+# 임시
+.tmp/
