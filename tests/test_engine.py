@@ -122,3 +122,28 @@ def test_progress_callback_called() -> None:
     assert len(vals) >= 1
     assert all(0.0 <= v <= 1.0 for v in vals)
     assert vals[-1] == 1.0, "완료 시 1.0 콜백"
+
+
+def test_fallback_reports_notice() -> None:
+    """FR-01-3: DML 폴백 시 사용자 알림 문구를 보고한다."""
+    seen: list[str] = []
+
+    def fake(buf, mode, device, on_progress):
+        if device.backend == "dml":
+            raise RuntimeError("RUNTIME_EXCEPTION 8007000E")
+        return _raw4(buf.samples.shape[1])
+
+    separate(_buf(), "2stem", Device("dml", 0, "AMD (DirectML)"),
+             _infer=fake, on_notice=seen.append)
+    assert any("CPU" in s for s in seen), "폴백 알림에 CPU 전환 안내 포함"
+
+
+def test_active_dml_index_updated() -> None:
+    """FR-01-2: GPU 인덱스 선택이 세션 생성에 반영되도록 활성 인덱스를 갱신한다."""
+    import studiostem.separation.engine as eng
+
+    def fake(buf, mode, device, on_progress):
+        return _raw4(buf.samples.shape[1])
+
+    separate(_buf(), "2stem", Device("dml", 2, "GPU2"), _infer=fake)
+    assert eng._dml_device_index == 2

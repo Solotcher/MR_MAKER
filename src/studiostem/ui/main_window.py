@@ -34,9 +34,9 @@ class SettingsDialog(QDialog):
         self._gpu_combo = QComboBox()
         lay.addWidget(self._combo)
         lay.addWidget(QLabel("GPU 인덱스 (내장/외장 선택)"))
-        for i, d in enumerate(devices):
+        for d in devices:
             if d.backend == "dml":
-                self._gpu_combo.addItem(f"{i}: {d.label}", userData=i)
+                self._gpu_combo.addItem(d.label, userData=d)
         self._gpu_combo.setEnabled(self._gpu_combo.count() > 1)
         lay.addWidget(self._gpu_combo)
         ok = QPushButton("확인")
@@ -51,10 +51,22 @@ class SettingsDialog(QDialog):
                 self._combo.setCurrentIndex(i)
                 return
 
+    def select_gpu(self, index: int) -> None:
+        """테스트/프로그래밍 방식 GPU 인덱스 선택(FR-01-2)."""
+        for i in range(self._gpu_combo.count()):
+            d = self._gpu_combo.itemData(i)
+            if d is not None and d.index == index:
+                self._gpu_combo.setCurrentIndex(i)
+                return
+
     def chosen_device(self) -> Device:
         d = self._combo.currentData()
         if d == "auto":
             return self._devices[0]
+        if isinstance(d, Device) and d.backend == "dml" and self._gpu_combo.count() > 0:
+            sel = self._gpu_combo.currentData()
+            if sel is not None:
+                return sel
         return d
 
 
@@ -90,8 +102,20 @@ class MainWindow(QMainWindow):
         self.player_ab = Player(self)
         self.view_stems = WaveformView()
         self.player_stems = Player(self)
+        self.player_ab.position_changed.connect(self.view_ab.set_position)
+        self.player_stems.position_changed.connect(self.view_stems.set_position)
         ab_widget = QWidget()
         ab_lay = QVBoxLayout(ab_widget)
+        ab_bar = QWidget()
+        ab_h = QHBoxLayout(ab_bar)
+        ab_play = QPushButton("재생")
+        ab_pause = QPushButton("일시정지")
+        ab_play.clicked.connect(self.player_ab.play)
+        ab_pause.clicked.connect(self.player_ab.pause)
+        ab_h.addWidget(ab_play)
+        ab_h.addWidget(ab_pause)
+        ab_h.addStretch(1)
+        ab_lay.addWidget(ab_bar)
         ab_lay.addWidget(self.view_ab, 1)
         self.workspace.set_center_widget(0, ab_widget)
         stem_widget = QWidget()
@@ -180,8 +204,13 @@ class MainWindow(QMainWindow):
         for p in paths:
             if p.suffix.lower() not in SUPPORTED_EXTS:
                 continue
-            self.queue.add(Job(source=p, mode=mode, exclude=set(exclude),
-                               output_dir=out_dir, formats=formats))
+            job = Job(source=p, mode=mode, exclude=set(exclude),
+                      output_dir=out_dir, formats=formats)
+            try:
+                job.info = self.queue_panel.describe(p)  # FR-02-2 메타데이터 표시
+            except Exception:  # noqa: BLE001 — 메타데이터 실패가 등록을 막지 않게
+                job.info = ""
+            self.queue.add(job)
 
     def _open_settings(self) -> None:
         dlg = SettingsDialog(detect_devices() or [Device("cpu", -1, "CPU")], self)

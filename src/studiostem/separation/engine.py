@@ -33,7 +33,12 @@ _RAW_2STEM: tuple[str, ...] = ("vocals", "drums", "bass", "other")
 _MODEL_SR = 44100  # demucs 모델 고정 샘플레이트
 
 ProgressFn = Callable[[float], None]
+NoticeFn = Callable[[str], None]
 InferFn = Callable[[AudioBuffer, str, "Device", ProgressFn | None], dict[str, np.ndarray]]
+
+# 활성 DML 어댑터 인덱스(FR-01-2 GPU 인덱스 선택) — separate()가 갱신하고
+# 세션 생성 시점(_patch_session)에 읽는다.
+_dml_device_index = 0
 
 
 @dataclass(frozen=True)
@@ -105,7 +110,11 @@ def detect_devices(_providers: list[str] | None = None,
 
 
 def _patch_session(device: Device) -> None:
-    """demucs-onnx 세션 생성에 표준 DML 설정 + device_id를 주입한다(1회)."""
+    """demucs-onnx 세션 생성에 표준 DML 설정 + device_id를 주입한다(1회).
+
+    device_id는 패치 시점에 고정하지 않고 세션 생성 시점의 모듈 전역
+    _dml_device_index를 읽어 FR-01-2 GPU 인덱스 전환을 반영한다.
+    """
     import onnxruntime as ort
     import demucs_onnx.inference as inf
 
@@ -119,7 +128,7 @@ def _patch_session(device: Device) -> None:
         if "DmlExecutionProvider" in providers:
             opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
             opts.enable_mem_pattern = False
-            po = [{"device_id": max(device.index, 0)}] + [{} for _ in providers[1:]]
+            po = [{"device_id": max(_dml_device_index, 0)}] + [{} for _ in providers[1:]]
             return ort.InferenceSession(str(onnx_path), sess_options=opts,
                                         providers=list(providers), provider_options=po)
         return original(onnx_path, providers)
@@ -148,6 +157,17 @@ def _model_cache_dir() -> Path:
     return Path(__file__).resolve().parents[3] / "assets" / "models"
 
 
+def ensure_stereo(buf: AudioBuffer) -> AudioBuffer:
+    """모노 입력을 demucs용 스테레오로 업믹스한다(메타데이터는 원본 채널 유지)."""
+    if buf.samples.shape[0] == 2:
+        return buf
+    if buf.samples.shape[0] == 1:
+        return AudioBuffer(samples=np.repeat(buf.samples, 2, axis=0).copy(),
+                           sample_rate=buf.sample_rate)
+    # 5.1 등 멀티채널은 Phase 1 범위 밖(FR-02-1) — 명시적으로 실패시켜 안내
+    raise SeparationError(f"지원하지 않는 채널 구성: {buf.samples.shape[0]}ch (mono/stereo만 지원)")
+
+
 def _default_infer(buf: AudioBuffer, mode: str, device: Device,
                    on_progress: ProgressFn | None) -> dict[str, np.ndarray]:
     """demucs-onnx 공개 API로 분리한다. 반환: 모델 원본 스템 dict."""
@@ -157,9 +177,10 @@ def _default_infer(buf: AudioBuffer, mode: str, device: Device,
     _patch_session(device)
     if on_progress:
         on_progress(0.0)
+    stereo = ensure_stereo(buf)
     with tempfile.TemporaryDirectory(prefix="studiostem_sep_") as td:
         wav_path = Path(td) / "input.wav"
-        demucs_onnx.write_wav(wav_path, buf.samples, buf.sample_rate)
+        demucs_onnx.write_wav(wav_path, stereo.samples, stereo.sample_rate)
         stems = demucs_onnx.separate(wav_path, model=model,
                                      providers=_providers_for(device),
                                      precision="fp32", progress=False,
@@ -186,12 +207,14 @@ def _pack(raw: dict[str, np.ndarray], mode: str) -> dict[str, AudioBuffer]:
 def separate(buf: AudioBuffer, mode: str, device: Device,
              chunk_s: float | None = None,
              on_progress: ProgressFn | None = None,
+             on_notice: NoticeFn | None = None,
              _infer: InferFn | None = None) -> dict[str, AudioBuffer]:
-    """버퍼를 스템으로 분리한다(FR-01-3, FR-03-1).
+    """버퍼를 스템으로 분리한다(FR-01-2/3, FR-03-1).
 
     chunk_s: 번들 모델은 세그먼트 7.8초 고정이라 현재 무효(스파이크 결론). 향후
-    동적 세그먼트 모델용으로 인터페이스만 유지.
+    동적 세그먼트 모델용으로 인터페이스만 유지. on_notice: 폴백/재시도 알림.
     """
+    global _dml_device_index
     if mode not in ("2stem", "6stem"):
         raise ValueError(f"알 수 없는 분리 모드: {mode}")
     infer = _infer or _default_infer
@@ -200,6 +223,8 @@ def separate(buf: AudioBuffer, mode: str, device: Device,
     tried_cpu = dev.backend == "cpu"
     retried = False
     while True:
+        if dev.backend == "dml":
+            _dml_device_index = max(dev.index, 0)
         try:
             raw = infer(buf, mode, dev, on_progress)
             result = _pack(raw, mode)
@@ -212,9 +237,13 @@ def separate(buf: AudioBuffer, mode: str, device: Device,
                     f"분리 실패(CPU 폴백 후에도): {_error_text(e)[:200]}") from e
             # DML/CUDA 오류: OOM이면 신규 세션 재시도 1회, 그 외는 즉시 CPU 폴백(FR-01-3)
             if _is_oom(e) and not retried:
+                if on_notice:
+                    on_notice(f"{dev.label}: 메모리 부족 — 재시도합니다")
                 retried = True
                 continue
             if not tried_cpu:
+                if on_notice:
+                    on_notice(f"{dev.label}: 처리 실패 — CPU로 전환합니다")
                 dev, tried_cpu = cpu, True
                 continue
             raise SeparationError(

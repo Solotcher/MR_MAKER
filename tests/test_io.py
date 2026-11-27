@@ -85,6 +85,34 @@ def test_metadata(sine_wav: Path, tmp_path: Path) -> None:
     assert isinstance(md2.bitrate_kbps, int) and md2.bitrate_kbps > 0
 
 
+def test_metadata_48khz(sine_wav: Path, tmp_path: Path) -> None:
+    """FR-02-2: 코덱 상세 괄호가 붙은 스트림 라인에서도 샘플레이트를 읽는다."""
+    w48 = tmp_path / "sine48.wav"
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(sine_wav),
+                        "-ar", "48000", str(w48)], capture_output=True)
+    assert r.returncode == 0
+    assert metadata(w48).sample_rate == 48000
+
+
+def test_metadata_mono(sine_wav: Path, tmp_path: Path) -> None:
+    m = tmp_path / "mono.wav"
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(sine_wav),
+                        "-ac", "1", str(m)], capture_output=True)
+    assert r.returncode == 0
+    assert metadata(m).channels == 1
+
+
+def test_decode_mono_and_engine_upmix(sine_wav: Path, tmp_path: Path) -> None:
+    from studiostem.separation.engine import ensure_stereo
+    m = tmp_path / "mono.wav"
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(sine_wav),
+                    "-ac", "1", str(m)], capture_output=True)
+    buf = decode(m)
+    assert buf.samples.shape[0] == 1, "디코드는 원본 채널을 보존(FR-02-2)"
+    stereo = ensure_stereo(buf)
+    assert stereo.samples.shape[0] == 2, "엔진 입력은 스테레오로 업믹스"
+
+
 def test_encode_formats(sine_wav: Path, tmp_path: Path) -> None:
     buf = decode(sine_wav)
     for name in ("out.wav", "out.flac", "out.mp3"):

@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-27 21:45:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: shell(pyinstaller 빌드·스모크 실행·pytest), write(spec·빌드 스크립트·정리 테스트), edit(engine 오프라인 캐시·app.py), read(브리프·hub 모듈)
+TYPE: Task 9 패키징 완료 + 최종 리뷰 착수
+TARGET: studiostem.spec, scripts/{build,bundle_models}.ps1, src/studiostem/app.py, src/studiostem/separation/engine.py, assets/models/
+DESCRIPTION: 모델 오프라인 번들(assets/models에 HF 캐시 구조로 htdemucs.onnx 301.8MB+htdemucs_6s.onnx 246.2MB, 심링크→실제 파일 복사), engine에 HF_HUB_OFFLINE=1+_model_cache_dir() 연결(NFR-03 실행 중 다운로드 금지). PyInstaller onedir 빌드 성공. --smoke CLI 플래그 추가로 패키지 스모크 자동화: exe가 5초 WAV를 CPU 2-Stem으로 오프라인 분리 완료(exit 0, MR 파일 생성). 임시파일 정리 회귀 가드 3테스트(파이프/TemporaryDirectory 구조적 보증). 전체 태스크 9개 완료(53/53 테스트) 후 리뷰 패키지 생성(review-6e937ec..0317bd9.diff)하고 oracle 독립 리뷰어 실행 중.
+RESULT: 성공(빌드·스모크 완료, 최종 리뷰 대기)
+
+---
 [2026-11-27 21:20:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: shell(pytest·pip·git·task-start/done), write(테스트·구현·UI), read(브리프), edit(리저·테스트)

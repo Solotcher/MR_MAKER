@@ -61,7 +61,8 @@ def _probe(path: Path) -> AudioMetadata:
     if not m:
         raise RuntimeError(f"오디오 정보를 읽을 수 없습니다: {path}\n{text[-200:]}")
     duration = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
-    sm = re.search(r"Audio:\s*\w+,\s*(\d+)\s*Hz,\s*([a-zA-Z0-9.]+)", text)
+    # 코덱 상세 괄호가 뒤따르는 스트림 라인("Audio: pcm_s16le ([1]...), 48000 Hz, mono, ...") 대응
+    sm = re.search(r"Audio:\s*[^,]+,\s*(\d+)\s*Hz,\s*([a-zA-Z0-9.]+)", text)
     sample_rate = int(sm[1]) if sm else 44100
     channels = _channels_from_layout(sm[2]) if sm else 2
     bm = re.search(r"bitrate:\s*(\d+)\s*kb/s", text)

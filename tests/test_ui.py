@@ -148,12 +148,12 @@ from studiostem.pipeline.job import JobStatus  # noqa: E402
 from studiostem.separation.engine import STEMS_6  # noqa: E402
 
 
-def _make_src_wav(path: Path, dur: float = 1.0) -> None:
-    t = np.arange(int(SR * dur)) / SR
+def _make_src_wav(path: Path, dur: float = 1.0, sr: int = SR) -> None:
+    t = np.arange(int(sr * dur)) / sr
     x = (0.2 * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
     path.parent.mkdir(parents=True, exist_ok=True)
     with _wave.open(str(path), "wb") as wf:
-        wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(SR)
+        wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(sr)
         wf.writeframes(np.stack([x, x]).T.tobytes())
 
 
@@ -198,3 +198,53 @@ def test_done_loads_viewers(qtbot, tmp_path: Path) -> None:
     assert "MR" in win.view_ab.track_names(), "완료 시 A/B 뷰어에 MR 로드"
     assert "vocals" in win.view_stems.track_names(), "완료 시 스템 뷰어에 스템 로드"
     assert set(win.player_stems._tracks) == set(STEMS_6)
+
+
+def test_ab_player_wired(qtbot) -> None:
+    """FR-05-1: position_changed → 파형 헤드 연결 + 탭 0 재생 컨트롤."""
+    from PySide6.QtWidgets import QPushButton
+
+    win = MainWindow(device=CPU, infer=_good_separation)
+    qtbot.addWidget(win)
+    win.player_ab.position_changed.emit(2.5)
+    assert win.view_ab._position == 2.5, "A/B 플레이어 위치 → 파형 헤드 연결"
+    win.player_stems.position_changed.emit(1.25)
+    assert win.view_stems._position == 1.25, "스템 플레이어 위치 → 파형 헤드 연결"
+    buttons = [b.text() for b in win.workspace.widget(0).findChildren(QPushButton)]
+    assert "재생" in buttons and "일시정지" in buttons, "탭 0에 A/B 재생 컨트롤"
+
+
+def test_job_info_metadata(qtbot, tmp_path: Path) -> None:
+    """FR-02-2: 대기열 항목에 메타데이터(48kHz 등)가 표시된다."""
+    src = tmp_path / "in48.wav"
+    _make_src_wav(src, sr=48000)
+    win = MainWindow(device=CPU, infer=_good_separation)
+    qtbot.addWidget(win)
+    win.add_files([src])
+    assert "48000" in win.queue.jobs[0].info
+
+
+def test_queue_context_actions(qtbot, tmp_path: Path) -> None:
+    """FR-02-3: 취소/재시도/우선순위 이동이 UI 패널에서 가능해야 한다."""
+    win = MainWindow(device=CPU, infer=_good_separation)
+    qtbot.addWidget(win)
+    for name in ("first", "second", "third"):
+        win.add_files([tmp_path / f"{name}.wav"])
+    panel = win.queue_panel
+    panel.cancel_row(0)
+    assert win.queue.jobs[0].status == JobStatus.CANCELLED
+    panel.retry_row(0)
+    assert win.queue.jobs[0].status == JobStatus.QUEUED
+    panel.move_row(2, -1)
+    assert [j.source.stem for j in win.queue.jobs] == ["first", "third", "second"]
+
+
+def test_gpu_index_selection(qtbot) -> None:
+    """FR-01-2: GPU 인덱스 콤보 선택이 chosen_device에 반영된다."""
+    devices = [Device("dml", 0, "GPU0 (DirectML)"), Device("dml", 1, "GPU1 (DirectML)"),
+               Device("cpu", -1, "CPU")]
+    dlg = SettingsDialog(devices)
+    qtbot.addWidget(dlg)
+    dlg.select_backend("dml")
+    dlg.select_gpu(1)
+    assert dlg.chosen_device().index == 1, "내장/외장 GPU 선택 반영"

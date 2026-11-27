@@ -42,7 +42,8 @@ class QueueModel(QAbstractListModel):
         job = self._queue.jobs[index.row()]
         meta = f" {job.progress:.0%}" if job.status == JobStatus.RUNNING else ""
         err = f" — {job.error}" if job.error else ""
-        return f"{job.source.name} · {_STATUS_KO[job.status]}{meta}{err}"
+        info = f" · {job.info}" if job.info else ""
+        return f"{job.source.name}{info} · {_STATUS_KO[job.status]}{meta}{err}"
 
 
 class QueuePanel(QWidget):
@@ -56,6 +57,8 @@ class QueuePanel(QWidget):
         lay.addWidget(QLabel("파일을 여기에 끌어다 놓기"))
         self._list = QListView()
         self._list.setModel(QueueModel(queue, self))
+        self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._list.customContextMenuRequested.connect(self._context_menu)
         lay.addWidget(self._list, 1)
         btn_row = QHBoxLayout()
         add_btn = QPushButton("파일 추가")
@@ -63,6 +66,28 @@ class QueuePanel(QWidget):
         btn_row.addWidget(add_btn)
         btn_row.addStretch(1)
         lay.addLayout(btn_row)
+
+    def _context_menu(self, pos) -> None:
+        """대기열 항목 우클릭: 취소/재시도/우선순위 (FR-02-3)."""
+        idx = self._list.indexAt(pos)
+        if not idx.isValid():
+            return
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.addAction("취소", lambda: self.cancel_row(idx.row()))
+        menu.addAction("재시도", lambda: self.retry_row(idx.row()))
+        menu.addAction("위로", lambda: self.move_row(idx.row(), -1))
+        menu.addAction("아래로", lambda: self.move_row(idx.row(), +1))
+        menu.exec(self._list.viewport().mapToGlobal(pos))
+
+    def cancel_row(self, row: int) -> None:
+        self._queue.cancel(row)
+
+    def retry_row(self, row: int) -> None:
+        self._queue.retry(row)
+
+    def move_row(self, row: int, delta: int) -> None:
+        self._queue.move(row, delta)
 
     def _pick_files(self) -> None:
         exts = " ".join(f"*{e}" for e in sorted(SUPPORTED_EXTS))

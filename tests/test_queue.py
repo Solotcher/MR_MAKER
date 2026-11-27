@@ -51,6 +51,8 @@ def test_process_job_success(tmp_path: Path) -> None:
     assert job.status == JobStatus.DONE
     names = [p.name for p in job.outputs]
     assert "song_MR.wav" in names and "song_MR.mp3" in names
+    assert "song_drums.wav" in names and "song_vocals.wav" in names, \
+        "6-Stem 모드는 개별 스템도 WAV로 내보낸다(FR-05-2 {원본}_{트랙})"
     assert all(p.exists() for p in job.outputs)
 
 
@@ -167,3 +169,43 @@ def test_batchqueue_notice_on_reprocess(tmp_path: Path, qtbot) -> None:
         q.start()
     qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
     assert q.jobs[0].reprocessed
+
+
+def test_fallback_notice_flows_to_queue(tmp_path: Path, qtbot, monkeypatch) -> None:
+    """FR-01-3: 엔진 폴백 알림이 job.notices를 거쳐 notice 시그널로 흐른다."""
+    import studiostem.pipeline.queue as qmod
+
+    def fake_sep(buf, mode, device, on_progress=None, on_notice=None):
+        if on_notice:
+            on_notice("DirectML 처리 실패 — CPU로 전환합니다")
+        return _good_stems(buf.samples.shape[1])
+
+    monkeypatch.setattr(qmod, "separate", fake_sep)
+    q = BatchQueue(device=DML, infer=None)  # None → _default_separate 경로
+    q.add(_job(tmp_path, "fb"))
+    with qtbot.waitSignal(q.notice, timeout=10000) as blocker:
+        q.start()
+    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
+    assert any("CPU" in n for n in q.jobs[0].notices)
+    assert "CPU" in str(blocker.args)
+
+
+def test_progress_updates_emit(tmp_path: Path, qtbot, monkeypatch) -> None:
+    """PRD §6-2: 처리 중 진행률이 UI에 실시간 반영된다(job_updated 다발)."""
+    import studiostem.pipeline.queue as qmod
+
+    def fake_sep(buf, mode, device, on_progress=None, on_notice=None):
+        if on_progress:
+            on_progress(0.5)
+        return _good_stems(buf.samples.shape[1])
+
+    monkeypatch.setattr(qmod, "separate", fake_sep)
+    q = BatchQueue(device=CPU, infer=None)
+    q.progress_interval_s = 0.0  # 테스트: 스로틀 없이 즉시 발신
+    received: list[int] = []
+    q.job_updated.connect(lambda r: received.append(r))
+    q.add(_job(tmp_path, "pg"))
+    q.start()
+    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
+    assert received.count(0) >= 2, "진행 중 업데이트 발신"
+    assert q.jobs[0].progress == 1.0

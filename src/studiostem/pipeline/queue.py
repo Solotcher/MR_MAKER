@@ -6,6 +6,7 @@ process_job은 Qt에 의존하지 않는 순수 함수이고, BatchQueue는 이�
 """
 from __future__ import annotations
 
+import time
 from typing import Callable
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
@@ -23,18 +24,24 @@ def _integrity_bad(report) -> bool:
             or report.clipping_ratio > CLIPPING_RATIO_THRESHOLD)
 
 
-def _default_separate(job: Job) -> SeparationFn:
-    """프로덕션 분리기: separate()에 진행률 콜백을 연결한다(분리 구간 0~0.9)."""
+def _default_separate(job: Job, on_update: Callable[[], None] | None = None) -> SeparationFn:
+    """프로덕션 분리기: separate()에 진행률/알림 콜백을 연결한다(분리 구간 0~0.9)."""
 
     def sep(buf: AudioBuffer, mode: str, device: Device) -> dict[str, AudioBuffer]:
-        return separate(buf, mode, device,
-                        on_progress=lambda p: setattr(job, "progress", p * 0.9))
+        def _prog(p: float) -> None:
+            job.progress = p * 0.9
+            if on_update:
+                on_update()
+
+        return separate(buf, mode, device, on_progress=_prog,
+                        on_notice=lambda m: job.notices.append(m))
 
     return sep
 
 
 def process_job(job: Job, device: Device, cancel: Callable[[], bool],
-                infer: SeparationFn | None = None) -> None:
+                infer: SeparationFn | None = None,
+                on_update: Callable[[], None] | None = None) -> None:
     """작업 하나를 끝까지 처리한다. 실패는 raise하지 않고 job.status에 기록한다(FR-02-3).
 
     흐름: decode → separate → synthesize_mr → check_integrity →
@@ -53,7 +60,7 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
         if _cancelled():
             job.status = JobStatus.CANCELLED
             return
-        sep = infer or _default_separate(job)
+        sep = infer or _default_separate(job, on_update)
         stems = sep(buf, job.mode, device)
         job.stems = stems
         if _cancelled():
@@ -82,6 +89,11 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
         base = build_output_name(job.source, None)
         for fmt in job.formats:
             outputs.append(encode(mr, job.output_dir / f"{base}.{fmt}"))
+        if job.mode == "6stem":
+            # FR-05-2 개별 스템 내보내기: {원본파일명}_{트랙명}.wav
+            for name, sbuf in stems.items():
+                outputs.append(encode(sbuf, job.output_dir /
+                                      f"{build_output_name(job.source, name)}.wav"))
         job.outputs = tuple(outputs)
         job.progress = 1.0
         job.status = JobStatus.DONE
@@ -119,6 +131,7 @@ class BatchQueue(QObject):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)  # 순차 처리(FR-02-3)
         self._running = False
+        self.progress_interval_s = 0.5  # 진행률 발신 스로틀(PRD §6-2)
 
     @property
     def jobs(self) -> list[Job]:
@@ -179,9 +192,19 @@ class BatchQueue(QObject):
             for row, job in enumerate(list(self._jobs)):
                 if job.status != JobStatus.QUEUED:
                     continue
+                last_emit = [0.0]
+
+                def on_update() -> None:
+                    now = time.monotonic()
+                    if now - last_emit[0] >= self.progress_interval_s:
+                        last_emit[0] = now
+                        self.job_updated.emit(row)
+
                 process_job(job, device, cancel=lambda j=job: j.cancelled,
-                            infer=self._infer)
+                            infer=self._infer, on_update=on_update)
                 self.job_updated.emit(row)
+                for msg in job.notices:
+                    self.notice.emit(msg)  # FR-01-3 폴백 토스트
                 if job.reprocessed and job.status == JobStatus.DONE:
                     self.notice.emit(f"{job.source.name}: 출력 이상 감지 → CPU로 재처리 완료")
                 elif job.status == JobStatus.FAILED:
