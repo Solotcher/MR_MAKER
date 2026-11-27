@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-27 22:30:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: oracle 서브에이전트(독립 코드 리뷰), shell(pytest·git·재빌드·스모크·워크스페이스 정리), edit(리저·테스트·소스)
+TYPE: 최종 리뷰 및 수정 패스 + 프로젝트 완료
+TARGET: 전체 코드베이스(src/studiostem, tests), .gitignore, dist/Studiostem/
+DESCRIPTION: oracle 독립 리뷰어가 review-6e937ec..0317bd9.diff(11커밋) 전수 검토 + 테스트 재실행(53 passed 확인). 판정 With fixes: Critical 1(A/B 플레이어 UI 배선 누락) · Important 7(대기열 컨텍스트 메뉴, DML 폴백 토스트, 메타데이터 파싱·표시, 548MB 모델 git 커밋, GPU 인덱스 무기능, 실시간 진행률 미반영, 스템 내보내기 누락) · Minor 6. 수정 패스 1회로 Critical/Important 전부 RED→GREEN 수정(커밋 5daddf4, 70fa3e7), 최종 64/64 테스트 통과. 수정 후 재빌드+패키지 재스모크 exit 0. 리뷰어 보류 항목 전부 재판정 리저 기록. SDD 워크스페이스 정리(13+1 커밋으로 이력 보존).
+RESULT: 성공(Phase 1 MVP 완료 — main 브랜치 14커밋, 64테스트)
+
+---
 [2026-11-27 21:45:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: shell(pyinstaller 빌드·스모크 실행·pytest), write(spec·빌드 스크립트·정리 테스트), edit(engine 오프라인 캐시·app.py), read(브리프·hub 모듈)
