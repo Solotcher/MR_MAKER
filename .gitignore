@@ -12,8 +12,9 @@ __pycache__/
 dist/
 build/
 
-# 모델 자산(수백 MB) — scripts/bundle_models.ps1로 별도 생성, git 미추적
+# 모델 자산(수백 MB) — scripts/bundle_models.ps1 등으로 별도 생성, git 미추적
 assets/models/
+assets/beat_this/
 
 # 임시
 .tmp/
