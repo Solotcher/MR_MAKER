@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-28 03:20:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: subagent/oracle(최종 독립 리뷰), edit(수정), shell(pytest·PyInstaller·mido 검증), git
+TYPE: Phase 2 최종 리뷰 반영 (결함 수정)
+TARGET: src/studiostem/pipeline/queue.py, transcribe/engine.py, ui/main_window.py, app.py, tests 4종
+DESCRIPTION: oracle 리뷰 major 5건·minor 4건 중 실결함 수정. ① CPU 재처리 후 job.stems 교체 누락(전사 무음 오염) ② retry가 큐를 재시작하지 않음 ③ 처리 중 추가/재큐 작업이 스냅샷 루프에서 유실(while 패스 루프로 재작성, start() 가드 제거) ④ 전사 단계 RUNNING/진행률 부재로 취소 무효 → on_update 주입 ⑤ 드럼 무음 시 비트 소스 폴백 없음(가청 스템 탐색) + BPM 옥타브 폴딩(280→140). 그 outputs 중복 제거, MusicXML 실패 알림, row 인덱스 실시간 조회. 크로스스레드 notice 람다 연결이 창 소멸 후 호출되던 문제를 바운드 메서드로 전환. --smoke에 모드 인자 추가. 미적용: 양자화 다운비트 오프셋(minor, 기본 none이며 Cubase 측 양자화 권장 — shortcut 주석 대신 회피).
+RESULT: 성공 (커밋 1ac047d, 테스트 86/86 2회, 6-stem exe 스모크 exit 0 — 클릭 트랙 드럼 26노트 채널 9 확인)
+
+---
 [2026-11-28 02:43:02]
 MODEL: DeepSeek V4.1 Flash Free
 MCP: edit/write(파일 수정), shell(pytest·PyInstaller·exe 스모크), git

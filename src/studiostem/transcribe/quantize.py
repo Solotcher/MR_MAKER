@@ -11,6 +11,8 @@ _GRID_IN_BEATS = {"8th": 0.5, "16th": 0.25}
 
 
 def snap_notes(pm: PrettyMIDI, bpm: float, grid: str) -> PrettyMIDI:
+    # shortcut: 그리드가 t=0(첫 마디) 기준 — 곡에 픽업(리드인)이면 반 그리드 어긋남,
+    # 양자화가 필요한 사용자는 Cubase에서 다운비트 기준 양자화하는 것이 정석이므로 유지.
     if grid not in _GRID_IN_BEATS:
         raise ValueError(f"지원하지 않는 양자화 그리드: {grid} (8th|16th)")
     step = 60.0 / bpm * _GRID_IN_BEATS[grid]
