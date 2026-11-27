@@ -29,4 +29,6 @@ foreach ($repo in @("models--StemSplitio--htdemucs-onnx", "models--StemSplitio--
         "번들: $repo/snapshots/$rev/$($_.Name) [$([math]::Round((Get-Item $dstFile).Length/1MB,1)) MB]"
     }
 }
+# 전사 모델(beat-this 체크포인트)도 함께 번들
+& (Join-Path $PSScriptRoot "bundle_transcribe_models.ps1")
 "완료"

@@ -6,8 +6,12 @@
 
 from PyInstaller.utils.hooks import collect_data_files
 
-datas = [("assets/models", "assets/models")]
+datas = [("assets/models", "assets/models"),
+         ("assets/beat_this", "assets/beat_this")]
 datas += collect_data_files("imageio_ffmpeg")
+datas += collect_data_files("basic_pitch")   # 내장 nmp.onnx
+datas += collect_data_files("adtof_pytorch")  # 드럼 RNN 가중치
+datas += collect_data_files("beat_this")
 
 a = Analysis(
     ["src/studiostem/app.py"],
@@ -18,6 +22,16 @@ a = Analysis(
         "demucs_onnx",
         "onnxruntime",
         "PySide6.QtMultimedia",
+        "basic_pitch",
+        "basic_pitch.inference",
+        "adtof_pytorch",
+        "beat_this",
+        "beat_this.inference",
+        "pretty_midi",
+        "soundfile",
+        "music21",
+        "music21.converter",
+        "music21.midi.translate",
     ],
     hookspath=[],
     hooksconfig={},

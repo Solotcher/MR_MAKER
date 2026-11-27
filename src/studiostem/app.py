@@ -5,20 +5,29 @@ import sys
 
 
 def _smoke(inp: str, outdir: str) -> int:
-    """패키지 스모크: 5초 WAV를 CPU 2-Stem으로 분리하고 종료코드로 판정한다(Task 9)."""
+    """패키지 스모크: 5초 WAV → CPU 2-Stem 분리 → 전사(MIDI/MusicXML) → 판정."""
     from pathlib import Path
 
     from studiostem.pipeline.job import Job, JobStatus
-    from studiostem.pipeline.queue import process_job
+    from studiostem.pipeline.queue import process_job, process_transcribe_job
     from studiostem.separation.engine import Device
 
     job = Job(source=Path(inp), mode="2stem", exclude={"vocals"},
-              output_dir=Path(outdir), formats=("wav",))
+              output_dir=Path(outdir), formats=("wav",),
+              transcribe_formats=("midi", "musicxml"))
     process_job(job, Device("cpu", -1, "CPU"), cancel=lambda: False)
+    if job.status == JobStatus.DONE:
+        process_transcribe_job(job, cancel=lambda: False)
+    combined = [p for p in job.outputs if p.name.endswith("_MIDI.mid")]
+    if combined:
+        from studiostem.transcribe.midi_out import load_combined
+        info = load_combined(combined[0])
+        print(f"smoke: bpm={info['bpm']:.1f} type1={info['type1']} "
+              f"tracks={sorted(info['tracks'])}")
     print(f"smoke: {job.status.value} {job.error or ''}")
     for p in job.outputs:
         print(f"  output: {p}")
-    return 0 if job.status == JobStatus.DONE else 1
+    return 0 if job.status == JobStatus.DONE and combined else 1
 
 
 def main(argv: list[str] | None = None) -> int:
