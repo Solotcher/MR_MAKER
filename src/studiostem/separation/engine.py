@@ -91,13 +91,14 @@ def _enum_adapters() -> list[str]:
 
 def detect_devices(_providers: list[str] | None = None,
                    _adapters_fn: Callable[[], list[str]] | None = None) -> list[Device]:
-    """실행 가능한 백엔드를 최적 순으로 반환(FR-01-1). CPU는 항상 목록 끝."""
+    """실행 가능한 백엔드를 반환. CPU 우선(이 PC 정책: DML OOM 빈발 → GPU 후순위,
+    환경설정에서 수동 선택 가능)."""
     if _providers is None:
         import onnxruntime as ort
         _providers = list(ort.get_available_providers())
     adapters_fn = _adapters_fn or _enum_adapters
     adapters = [a for a in adapters_fn() if not _is_virtual_adapter(a)]
-    devices: list[Device] = []
+    devices: list[Device] = [Device("cpu", -1, "CPU")]
     if "DmlExecutionProvider" in _providers:
         names = adapters or ["DirectML GPU"]
         for i, name in enumerate(names):
@@ -105,7 +106,6 @@ def detect_devices(_providers: list[str] | None = None,
     if "CUDAExecutionProvider" in _providers:
         gpu = next((a for a in adapters), "CUDA GPU")
         devices.append(Device("cuda", 0, f"{gpu} (CUDA)"))
-    devices.append(Device("cpu", -1, "CPU"))
     return devices
 
 

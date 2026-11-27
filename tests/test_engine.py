@@ -30,7 +30,7 @@ def _raw4(n: int = N) -> dict[str, np.ndarray]:
 def test_detect_devices_returns_cpu_fallback() -> None:
     devs = detect_devices(_providers=["CPUExecutionProvider"], _adapters_fn=lambda: [])
     assert devs, "CPU 단독 머신에서도 최소 1개 반환"
-    assert devs[-1].backend == "cpu" and devs[-1].index == -1
+    assert devs[0].backend == "cpu" and devs[0].index == -1
     assert all(d.backend != "dml" for d in devs)
 
 
@@ -38,9 +38,10 @@ def test_detect_devices_dml_with_label() -> None:
     adapters = lambda: ["AMD Radeon RX 7600", "Microsoft Basic Display Adapter"]  # noqa: E731
     devs = detect_devices(_providers=["DmlExecutionProvider", "CPUExecutionProvider"],
                           _adapters_fn=adapters)
-    assert devs[0].backend == "dml" and devs[0].index == 0
-    assert "AMD Radeon RX 7600" in devs[0].label and "DirectML" in devs[0].label
-    assert devs[-1].backend == "cpu"
+    assert devs[0].backend == "cpu", "이 PC 정책: CPU 우선, GPU는 후순위"
+    assert devs[1].backend == "dml" and devs[1].index == 0
+    assert "AMD Radeon RX 7600" in devs[1].label and "DirectML" in devs[1].label
+    assert devs[-1].backend == "dml"
 
 
 def test_separate_2stem_keys() -> None:
