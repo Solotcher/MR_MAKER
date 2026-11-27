@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-27 21:20:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: shell(pytest·pip·git·task-start/done), write(테스트·구현·UI), read(브리프), edit(리저·테스트)
+TYPE: Task 3~8 구현 완료 (TDD)
+TARGET: src/studiostem/{separation,audio,pipeline,ui}, tests/*
+DESCRIPTION: [Task 3] 분리 엔진: Device 탐지(스파이크 Ruling 반영: DML 세션 표준 설정+device_id 명시), OOM→신규세션 1회 재시도→CPU 폴백 체계, 10테스트. [Task 4] MR 합성기(피크 -1dBFS 정규화)+무결성 검사(RMS/클리핑). [Task 5] 배치 파이프라인: process_job 순수 로직+BatchQueue(Qt), 취소/재시도/우선순위, 무결성 실패→CPU 자동 재처리, naming.py 이월. 무결성에 has_nan 추가(NFR-02 FP16 NaN 공백 발견·보완). [Task 6] 메인 윈도우(배지/대기열/3탭/내보내기 바/설정 대화상자), pytest-qt 스모크. [Task 7] 파형 뷰어+멀티트랙 플레이어(QAudioSink 볼륨 뮤트로 끊김 없는 솔로/뮤트 — PySide6 6.12 API 차이 3건 수정: SampleFormat/QtAudio.State/push모드 io.write). [Task 8] 내보내기 연결(완료 시 뷰어/플레이어 자동 로드, Job.stems 런타임 필드), 토스트, 믹서 컨트롤.
+RESULT: 성공(Task 3~8 각각 커밋·리저 기록, 테스트 50/50)
+
+---
 [2026-11-27 20:05:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: shell(pytest·git·task-start/done 스크립트), write(테스트·구현·pyproject), read(브리프), edit(리저·RESULTS.md)

@@ -11,7 +11,9 @@ Task 1 스파이크 결론이 반영된 설계:
 """
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +22,10 @@ from typing import Callable
 import numpy as np
 
 from studiostem.audio.io import AudioBuffer
+
+# NFR-03: 실행 중 모델 다운로드 금지 — 번들된 assets/models 캐시만 사용한다.
+# (huggingface_hub가 임포트 시점에 이 값을 읽으므로 모듈 임포트 시점에 설정)
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 STEMS_6: tuple[str, ...] = ("vocals", "drums", "bass", "guitar", "piano", "other")
 STEMS_2: tuple[str, ...] = ("vocals", "instrumental")
@@ -130,6 +136,18 @@ def _providers_for(device: Device) -> list[str]:
     return ["CPUExecutionProvider"]
 
 
+def _model_cache_dir() -> Path:
+    """번들 모델 캐시(HF 구조)를 반환한다(NFR-03 오프라인).
+
+    - 개발: <repo>/assets/models
+    - PyInstaller 빌드: sys._MEIPASS/assets/models
+    """
+    if getattr(sys, "frozen", False):
+        base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+        return base / "assets" / "models"
+    return Path(__file__).resolve().parents[3] / "assets" / "models"
+
+
 def _default_infer(buf: AudioBuffer, mode: str, device: Device,
                    on_progress: ProgressFn | None) -> dict[str, np.ndarray]:
     """demucs-onnx 공개 API로 분리한다. 반환: 모델 원본 스템 dict."""
@@ -144,7 +162,8 @@ def _default_infer(buf: AudioBuffer, mode: str, device: Device,
         demucs_onnx.write_wav(wav_path, buf.samples, buf.sample_rate)
         stems = demucs_onnx.separate(wav_path, model=model,
                                      providers=_providers_for(device),
-                                     precision="fp32", progress=False)
+                                     precision="fp32", progress=False,
+                                     cache_dir=_model_cache_dir())
     return {k: np.asarray(v, dtype=np.float32) for k, v in stems.items()}
 
 
