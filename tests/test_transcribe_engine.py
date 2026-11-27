@@ -47,6 +47,13 @@ def test_silent_stem_no_crash() -> None:
     assert isinstance(result.stems["drums"], PrettyMIDI), "무음 스템도 크래시 없이 반환"
 
 
+def test_silent_drums_beat_fallback() -> None:
+    stems = {"drums": _silent(), "vocals": _tone(), "bass": _tone(freq=110.0)}
+    result = transcribe_stems(stems)
+    assert len(result.beats) > 0, "드럼 무음 → 가청 스템에서 비트 검출"
+    assert 60.0 <= result.bpm <= 200.0
+
+
 def test_quantize_applied() -> None:
     stems = {"vocals": _tone()}
     result = transcribe_stems(stems, quantize="16th")

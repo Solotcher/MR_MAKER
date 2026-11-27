@@ -77,24 +77,28 @@ def transcribe_stems(stems: dict[str, AudioBuffer], quantize: str = "none",
     if device != "cpu":
         raise ValueError("전사는 CPU 전용입니다(device='cpu'만 지원)")
 
-    # 1) BPM/비트: instrumental > drums > 첫 스템 순으로 비트 소스 선택
-    beat_src = (stems.get("instrumental") or stems.get("drums")
-                or next(iter(stems.values())))
+    # 1) BPM/비트: instrumental > drums > 첫 스템 순으로, 소리 있는 스템을 선택
+    beat_src = next((stems[k] for k in ("instrumental", "drums", *stems)
+                     if k in stems and not _is_silent(stems[k])), None)
     f2b = _get_f2b(on_notice)
     beats = np.array([], dtype=np.float64)
     downbeats = np.array([], dtype=np.float64)
     bpm = 120.0
-    if not _is_silent(beat_src):
+    if beat_src is None:
+        if on_notice:
+            on_notice("소리 있는 비트 소스가 없어 템포를 120으로 설정합니다")
+    else:
         with tempfile.TemporaryDirectory(prefix="studiostem_tr_") as td:
             src = Path(td) / "beat_src.wav"
             _write_wav(src, beat_src)
             beats, downbeats = f2b(str(src))
-        if len(beats) >= 4:
-            est = 60.0 / float(np.median(np.diff(beats)))
-            if _BPM_MIN <= est <= _BPM_MAX:
-                bpm = round(est, 1)
-            elif on_notice:
-                on_notice(f"BPM 검출값 {est:.0f}이 비정상 범위 — 120으로 대체합니다")
+        est = 60.0 / float(np.median(np.diff(beats))) if len(beats) >= 4 else 0.0
+        while est > _BPM_MAX:  # 옥타브 폴딩: 280→140처럼 2배/절반 오차를 줄인다
+            est /= 2
+        while 0 < est < _BPM_MIN:
+            est *= 2
+        if _BPM_MIN <= est <= _BPM_MAX:
+            bpm = round(est, 1)
         elif on_notice:
             on_notice("비트 검출 실패 — 템포 120으로 대체합니다")
     if on_progress:

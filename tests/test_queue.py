@@ -68,6 +68,8 @@ def test_process_job_silence_reprocess(tmp_path: Path) -> None:
     assert calls == ["dml", "cpu"], "무음 출력 → CPU 1회 재실행(NFR-02)"
     assert job.reprocessed
     assert job.status == JobStatus.DONE
+    assert max(float(np.abs(s.samples).max()) for s in job.stems.values()) > 0, \
+        "재처리 후 job.stems도 CPU 결과로 교체(전사 무음 오염 방지)"
 
 
 def test_process_job_silence_on_cpu_fails(tmp_path: Path) -> None:
@@ -154,6 +156,23 @@ def test_batchqueue_retry(tmp_path: Path, qtbot) -> None:
     q.jobs[0].status = JobStatus.FAILED
     q.retry(0)
     assert q.jobs[0].status == JobStatus.QUEUED
+    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000), \
+        "재시도는 큐를 자동 시작한다"
+
+
+def test_queue_processes_job_added_while_running(tmp_path: Path, qtbot) -> None:
+    """실행 중 대기열에 추가된 작업도 다음 패스에서 처리된다(스냅샷 유실 방지)."""
+    def fake(buf, mode, device):
+        if not getattr(fake, "added", False):
+            fake.added = True
+            q.add(_job(tmp_path, "late"))  # 첫 작업 처리 중 추가
+        return _good_stems(buf.samples.shape[1])
+
+    q = BatchQueue(device=CPU, infer=fake)
+    q.add(_job(tmp_path, "first"))
+    q.start()
+    qtbot.waitUntil(lambda: len(q.jobs) == 2 and
+                    all(j.status == JobStatus.DONE for j in q.jobs), timeout=10000)
 
 
 def test_batchqueue_notice_on_reprocess(tmp_path: Path, qtbot) -> None:

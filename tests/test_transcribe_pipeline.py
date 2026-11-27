@@ -63,14 +63,27 @@ def test_transcribe_job_cancel(tmp_path: Path) -> None:
     job = _job_with_stems(tmp_path)
     job.status = JobStatus.DONE
     state = {"flag": False}
+    seen: list[JobStatus] = []
 
     def fake(stems, quantize, **kw):
+        seen.append(job.status)  # 전사 중에는 RUNNING이어야 취소가 유효
         state["flag"] = True
         return _result()
 
     process_transcribe_job(job, cancel=lambda: state["flag"], engine_fn=fake)
+    assert seen == [JobStatus.RUNNING]
     assert job.status == JobStatus.CANCELLED
     assert not any(p.name.endswith((".mid", ".musicxml")) for p in job.outputs)
+
+
+def test_transcribe_outputs_deduped_on_rerun(tmp_path: Path) -> None:
+    job = _job_with_stems(tmp_path)
+    job.status = JobStatus.DONE
+    for _ in range(2):
+        process_transcribe_job(job, cancel=lambda: False,
+                               engine_fn=lambda s, q, **kw: _result())
+    names = [p.name for p in job.outputs]
+    assert len(names) == len(set(names)), "반복 전사 시 outputs 중복 없음"
 
 
 def test_transcribe_engine_error_fails_job(tmp_path: Path) -> None:

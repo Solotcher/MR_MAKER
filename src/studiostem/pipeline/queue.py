@@ -75,6 +75,7 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
             if _cancelled():
                 job.status = JobStatus.CANCELLED
                 return
+            job.stems = stems  # 재처리 결과로 교체(전사/뷰어가 무음 DML 스템을 쓰지 않도록)
             mr = synthesize_mr_with(stems, job)
             report = check_integrity(mr)
             job.reprocessed = True
@@ -120,11 +121,13 @@ def _default_transcribe() -> Callable:
 
 
 def process_transcribe_job(job: Job, cancel: Callable[[], bool],
-                           engine_fn: Callable | None = None) -> None:
+                           engine_fn: Callable | None = None,
+                           on_update: Callable[[], None] | None = None) -> None:
     """분리 완료된 작업의 스템을 MIDI/MusicXML로 전사한다(FR-04).
 
     job.stems가 필요하고, 산출물은 job.outputs에 확장된다. 실패는 raise하지
-    않고 job.status에 기록한다(FR-02-3).
+    않고 job.status에 기록한다(FR-02-3). 전사 중에도 RUNNING/진행률을 반영해
+    취소·진행 표시가 동작하게 한다.
     """
     def _cancelled() -> bool:
         return cancel() or job.cancelled
@@ -134,12 +137,22 @@ def process_transcribe_job(job: Job, cancel: Callable[[], bool],
             job.status = JobStatus.FAILED
             job.error = "전사 대상 스템이 없습니다(분리 결과 유지 실패)"
             return
+        job.status = JobStatus.RUNNING
+        job.progress = 0.0
+        if on_update:
+            on_update()
         if _cancelled():
             job.status = JobStatus.CANCELLED
             return
         engine = engine_fn or _default_transcribe()
+
+        def _prog(p: float) -> None:
+            job.progress = p
+            if on_update:
+                on_update()
+
         result = engine(job.stems, job.quantize,
-                        on_progress=lambda p: setattr(job, "progress", p),
+                        on_progress=_prog,
                         on_notice=lambda m: job.notices.append(m))
         if _cancelled():
             job.status = JobStatus.CANCELLED
@@ -151,7 +164,9 @@ def process_transcribe_job(job: Job, cancel: Callable[[], bool],
             xml = write_musicxml(result, job.source, job.output_dir)
             if xml is not None:
                 outs.append(xml)
-        job.outputs = tuple(outs)
+            else:
+                job.notices.append("MusicXML 변환 실패 — MIDI 산출물은 정상입니다")
+        job.outputs = tuple(dict.fromkeys(outs))
         job.progress = 1.0
         job.status = JobStatus.DONE
     except Exception as e:  # noqa: BLE001 — 실패해도 큐는 지속(FR-02-3)
@@ -183,7 +198,6 @@ class BatchQueue(QObject):
         self._transcribe_engine = transcribe_engine
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)  # 순차 처리(FR-02-3)
-        self._running = False
         self.progress_interval_s = 0.5  # 진행률 발신 스로틀(PRD §6-2)
 
     @property
@@ -228,11 +242,11 @@ class BatchQueue(QObject):
             job.reprocessed = False
             job.cancelled = False
             self.jobs_reset.emit()
+            self.start()  # 유휴 상태에서도 재시도가 실제로 실행되도록
 
     def start(self) -> None:
-        if self._running:
-            return
-        self._running = True
+        # 워커를 항상 투입한다(풀 maxThreadCount=1 → 직렬화). 실행 중 추가된
+        # QUEUED 작업도 다음 패스에서 처리되므로 조용히 유실되지 않는다.
         self._pool.start(_Worker(self))
 
     def set_device(self, device: Device) -> None:
@@ -241,35 +255,36 @@ class BatchQueue(QObject):
 
     # ── 워커 스레드에서만 호출 ────────────────────────────────────────────────
     def _run_pending(self) -> None:
-        try:
-            device = self._device or (detect_devices() or [Device("cpu", -1, "CPU")])[0]
-            for row, job in enumerate(list(self._jobs)):
-                if job.status != JobStatus.QUEUED:
-                    continue
+        device = self._device or (detect_devices() or [Device("cpu", -1, "CPU")])[0]
+        while True:
+            pending = [j for j in list(self._jobs) if j.status == JobStatus.QUEUED]
+            if not pending:
+                return
+            for job in pending:
                 last_emit = [0.0]
 
-                def on_update() -> None:
+                def on_update(job=job) -> None:
                     now = time.monotonic()
                     if now - last_emit[0] >= self.progress_interval_s:
                         last_emit[0] = now
-                        self.job_updated.emit(row)
+                        self.job_updated.emit(self._jobs.index(job))
 
                 if job.stems and job.transcribe_formats:
                     # 스템이 남아 있으면 전사 전용 재실행 — 재분리(수 분) 생략
                     process_transcribe_job(job, cancel=lambda j=job: j.cancelled,
-                                           engine_fn=self._transcribe_engine)
+                                           engine_fn=self._transcribe_engine,
+                                           on_update=on_update)
                 else:
                     process_job(job, device, cancel=lambda j=job: j.cancelled,
                                 infer=self._infer, on_update=on_update)
                     if job.status == JobStatus.DONE and job.transcribe_formats:
                         process_transcribe_job(job, cancel=lambda j=job: j.cancelled,
-                                               engine_fn=self._transcribe_engine)
-                self.job_updated.emit(row)
+                                               engine_fn=self._transcribe_engine,
+                                               on_update=on_update)
+                self.job_updated.emit(self._jobs.index(job))
                 for msg in job.notices:
                     self.notice.emit(msg)  # FR-01-3 폴백 토스트
                 if job.reprocessed and job.status == JobStatus.DONE:
                     self.notice.emit(f"{job.source.name}: 출력 이상 감지 → CPU로 재처리 완료")
                 elif job.status == JobStatus.FAILED:
                     self.notice.emit(f"{job.source.name}: 처리 실패 — {job.error}")
-        finally:
-            self._running = False

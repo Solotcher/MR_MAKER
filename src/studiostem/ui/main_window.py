@@ -141,9 +141,13 @@ class MainWindow(QMainWindow):
         v.addWidget(self.export_bar)
         self.setCentralWidget(central)
 
-        self.queue.notice.connect(lambda msg: self.statusBar().showMessage(msg, 8000))
+        # 크로스스레드 시그널은 바운드 메서드로 연결 — 창 소멸 후 람다 호출 방지
+        self.queue.notice.connect(self._show_notice)
         self.queue.job_updated.connect(self._on_job_updated)
         self.workspace.midi_extract_clicked.connect(self.run_transcription)
+
+    def _show_notice(self, msg: str) -> None:
+        self.statusBar().showMessage(msg, 8000)
 
     def _on_job_updated(self, row: int) -> None:
         """작업 완료 시 결과를 파형 뷰어/플레이어에 로드한다(FR-05-1)."""

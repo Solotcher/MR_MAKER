@@ -1,6 +1,69 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-28 02:43:02]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit/write(파일 수정), shell(pytest·PyInstaller·exe 스모크), git
+TYPE: 패키징 갱신 + 스모크 확장 (Task 7)
+TARGET: studiostem.spec, scripts/bundle_models.ps1, src/studiostem/app.py
+DESCRIPTION: PyInstaller spec에 assets/beat_this 번들, basic_pitch/adtof_pytorch/beat_this 데이터 수집과 hiddenimports(basic_pitch·adtof_pytorch·beat_this·music21 등) 추가. bundle_models.ps1가 beat-this 번들 스크립트를 함께 호출. --smoke를 분리→전사→통합 MIDI 검증으로 확장(Type-1/BPM/트랙 출력). 빌드 성공(dist 약 1,658MB), exe 스모크 exit 0 — MR.wav, 스템별 .mid, 통합 MIDI(Type-1, 120BPM), MusicXML 생성 확인.
+RESULT: 성공 (커밋 c547a92, 테스트 83/83)
+
+---
+[2026-11-28 02:32:09]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit/write(파일 수정), shell(pytest), git
+TYPE: UI — Phase 2 탭 활성화 (Task 6)
+TARGET: src/studiostem/ui/workspace.py, src/studiostem/ui/main_window.py, tests/test_ui.py, tests/test_ui_phase2.py
+DESCRIPTION: 3번째 탭 활성 + 양자화 콤보(none/1/8박/1/16박) + [MIDI 추출] 버튼 추가. MainWindow.run_transcription이 완료된 최근 분리 잡을 QUEUED로 되돌려 전사 실행. 재분리 방지를 위해 queue._run_pending에서 job.stems가 있으면 전사 단계만 실행하도록 분기하고, retry 시 스템이 있으면 기존 WAV 산출물 목록 유지. Phase 1 탭 테스트를 활성 기준으로 갱신.
+RESULT: 성공 (커밋 972dca5, 테스트 83/83)
+
+---
+[2026-11-28 01:54:51]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit/write(파일 수정), shell(pytest), git
+TYPE: 파이프라인 전사 단계 (Task 5)
+TARGET: src/studiostem/pipeline/job.py, src/studiostem/pipeline/queue.py, tests/test_transcribe_pipeline.py
+DESCRIPTION: Job에 transcribe_formats/quantize 필드 추가, process_transcribe_job 구현(스템→전사→MIDI/MusicXML, 취소/실패는 상태 기록 후 큐 지속). BatchQueue가 분리 DONE 후 transcribe_formats가 있으면 자동 전사. 테스트의 무음 fake 스템이 NFR-02 재처리 실패를 유발하던 원인을 소리 있는 신호로 수정.
+RESULT: 성공 (커밋 099a26a·c585f23, 테스트 80/80)
+
+---
+[2026-11-28 01:45:04]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: write(파일 작성), shell(pytest), git
+TYPE: MIDI/MusicXML 산출물 (Task 3)
+TARGET: src/studiostem/transcribe/midi_out.py, tests/test_midi_out.py
+DESCRIPTION: 트랙별 .mid + 통합 Type-1 멀티트랙 .mid(템포 트랙=검출 BPM, 트랙명=스템명, 드럼 is_drum/GM 채널 10, 스템별 GM 프로그램) 작성. load_combined로 큐베이스 관점 속성 검증. MusicXML은 실패해도 MIDI 산출을 막지 않음(None 반환).
+RESULT: 성공 (커밋 e8471d2, 테스트 76/76)
+
+---
+[2026-11-28 01:38:28]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: write(파일 작성), shell(pytest·API 시그니처 확인), git
+TYPE: 전사 엔진 (Task 2)
+TARGET: src/studiostem/transcribe/engine.py, tests/test_transcribe_engine.py
+DESCRIPTION: CPU 전용 transcribe_stems 구현 — Basic Pitch(vocals/bass/guitar/piano/instrumental), ADTOF 드럼(GM), beat-this BPM/비트(번들 체크포인트 우선, 60~200 밖이면 120 대체+알림), 무음 스템은 빈 MIDI, 양자화는 snap_notes. predict() 실제 인자명(model_or_model_path)과 write_midi 부재 ImportError 수정.
+RESULT: 성공 (커밋 6823025, 테스트 73/73)
+
+---
+[2026-11-28 01:24:23]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: write(파일 작성), shell(pytest), git
+TYPE: 양자화 유틸 (Task 4)
+TARGET: src/studiostem/transcribe/quantize.py, tests/test_transcribe_quantize.py
+DESCRIPTION: snap_notes(pm, bpm, grid) — none/8th/16th 그리드 스냅, 노트 start/end 반올림 및 최소 길이 보정. 기본 none(큐베이스에서 양자화) 원칙 유지.
+RESULT: 성공 (커밋 c865d14, 테스트 69/69)
+
+---
+[2026-11-28 01:17:39]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(pip·모델 다운로드·pytest), write(스크립트·설정 수정), git
+TYPE: Phase 2 의존성·모델 번들 (Task 1)
+TARGET: pyproject.toml, .gitignore, .venv, assets/beat_this, scripts/bundle_transcribe_models.ps1
+DESCRIPTION: numpy 1.26.4(<2), torch 2.15.0+cpu, basic-pitch --no-deps, adtof-pytorch, beat-this, music21 설치. onnxruntime-directml 재설치로 Phase 1 회귀 유지. beat-this 체크포인트(77.3MB) 오프라인 번들 및 오프라인 120BPM 검출 확인.
+RESULT: 성공 (커밋 a76359c, 테스트 64/64)
+
+---
 [2026-11-28 01:10:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: edit(.gitignore), shell(git reset --soft·rm --cached·재커밋)
