@@ -1,0 +1,89 @@
+"""좌측 작업 대기열 패널: 목록 + 드래그 앤 드롭 (PRD §6-2, FR-02-1/2/3)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QListView, QPushButton, QVBoxLayout, QWidget
+
+from studiostem.audio.io import SUPPORTED_EXTS, metadata
+from studiostem.pipeline.job import Job, JobStatus
+from studiostem.pipeline.queue import BatchQueue
+
+_STATUS_KO = {
+    JobStatus.QUEUED: "대기",
+    JobStatus.RUNNING: "처리 중",
+    JobStatus.DONE: "완료",
+    JobStatus.FAILED: "실패",
+    JobStatus.CANCELLED: "취소",
+}
+
+
+class QueueModel(QAbstractListModel):
+    def __init__(self, queue: BatchQueue, parent=None) -> None:
+        super().__init__(parent)
+        self._queue = queue
+        queue.jobs_reset.connect(self._reset)
+        queue.job_updated.connect(self._touch)
+
+    def _reset(self) -> None:
+        self.beginResetModel()
+        self.endResetModel()
+
+    def _touch(self, row: int) -> None:
+        self.dataChanged.emit(self.index(row), self.index(row))
+
+    def rowCount(self, parent: QModelIndex | None = None) -> int:
+        return len(self._queue.jobs)
+
+    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
+        if not index.isValid() or role != Qt.ItemDataRole.DisplayRole:
+            return None
+        job = self._queue.jobs[index.row()]
+        meta = f" {job.progress:.0%}" if job.status == JobStatus.RUNNING else ""
+        err = f" — {job.error}" if job.error else ""
+        return f"{job.source.name} · {_STATUS_KO[job.status]}{meta}{err}"
+
+
+class QueuePanel(QWidget):
+    files_added = Signal(list)  # list[Path]
+
+    def __init__(self, queue: BatchQueue, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._queue = queue
+        self.setAcceptDrops(True)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("파일을 여기에 끌어다 놓기"))
+        self._list = QListView()
+        self._list.setModel(QueueModel(queue, self))
+        lay.addWidget(self._list, 1)
+        btn_row = QHBoxLayout()
+        add_btn = QPushButton("파일 추가")
+        add_btn.clicked.connect(self._pick_files)
+        btn_row.addWidget(add_btn)
+        btn_row.addStretch(1)
+        lay.addLayout(btn_row)
+
+    def _pick_files(self) -> None:
+        exts = " ".join(f"*{e}" for e in sorted(SUPPORTED_EXTS))
+        paths, _ = QFileDialog.getOpenFileNames(self, "음원 추가", "", f"오디오 ({exts})")
+        if paths:
+            self.files_added.emit([Path(p) for p in paths])
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802
+        paths = []
+        for url in event.mimeData().urls():
+            p = Path(url.toLocalFile())
+            if p.suffix.lower() in SUPPORTED_EXTS:
+                paths.append(p)
+        if paths:
+            self.files_added.emit(paths)
+
+    def describe(self, path: Path) -> str:
+        """FR-02-2 메타데이터 요약(재생 시간/샘플레이트/채널)."""
+        m = metadata(path)
+        return f"{m.duration_s:.1f}s · {m.sample_rate}Hz · {m.channels}ch"

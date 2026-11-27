@@ -167,6 +167,10 @@ class BatchQueue(QObject):
         self._running = True
         self._pool.start(_Worker(self))
 
+    def set_device(self, device: Device) -> None:
+        """실행 디바이스를 런타임에 교체한다(FR-01-2 수동 백엔드 선택 반영)."""
+        self._device = device
+
     # ── 워커 스레드에서만 호출 ────────────────────────────────────────────────
     def _run_pending(self) -> None:
         try:
