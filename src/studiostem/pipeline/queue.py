@@ -222,7 +222,8 @@ class BatchQueue(QObject):
         if job.status in (JobStatus.FAILED, JobStatus.CANCELLED):
             job.status = JobStatus.QUEUED
             job.error = None
-            job.outputs = ()
+            if not job.stems:  # 전사 재시도면 기존 WAV 산출물 목록 유지
+                job.outputs = ()
             job.progress = 0.0
             job.reprocessed = False
             job.cancelled = False
@@ -253,11 +254,16 @@ class BatchQueue(QObject):
                         last_emit[0] = now
                         self.job_updated.emit(row)
 
-                process_job(job, device, cancel=lambda j=job: j.cancelled,
-                            infer=self._infer, on_update=on_update)
-                if job.status == JobStatus.DONE and job.transcribe_formats:
+                if job.stems and job.transcribe_formats:
+                    # 스템이 남아 있으면 전사 전용 재실행 — 재분리(수 분) 생략
                     process_transcribe_job(job, cancel=lambda j=job: j.cancelled,
                                            engine_fn=self._transcribe_engine)
+                else:
+                    process_job(job, device, cancel=lambda j=job: j.cancelled,
+                                infer=self._infer, on_update=on_update)
+                    if job.status == JobStatus.DONE and job.transcribe_formats:
+                        process_transcribe_job(job, cancel=lambda j=job: j.cancelled,
+                                               engine_fn=self._transcribe_engine)
                 self.job_updated.emit(row)
                 for msg in job.notices:
                     self.notice.emit(msg)  # FR-01-3 폴백 토스트

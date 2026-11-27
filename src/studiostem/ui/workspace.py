@@ -1,7 +1,9 @@
-"""중앙 워크스페이스: 작업 모드 탭 (PRD §6-3)."""
+"""중앙 워크스페이스: 작업 모드 탭 (PRD §6-3, FR-04)."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget, QTabWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QLabel, QPushButton,
+                               QVBoxLayout, QWidget, QTabWidget)
 
 from studiostem.separation.engine import STEMS_6
 
@@ -9,8 +11,12 @@ MODE_2STEM = "2stem"
 MODE_6STEM = "6stem"
 DEFAULT_EXCLUDE = {"vocals", "guitar"}  # FR-03-1: 보컬+기타 제외 반주 기본값
 
+_QUANTIZE_LABELS = [("none", "없음(원본 타이밍)"), ("8th", "1/8박"), ("16th", "1/16박")]
+
 
 class Workspace(QTabWidget):
+    midi_extract_clicked = Signal()  # [MIDI 추출] 버튼 → MainWindow.run_transcription
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         # 탭 0: MR 빠른 생성
@@ -29,15 +35,31 @@ class Workspace(QTabWidget):
             lay.addWidget(cb)
         lay.addStretch(1)
         self.addTab(multi, "멀티 스템 & 커스텀 믹스")
-        # 탭 2: Phase 2 (비활성)
+        # 탭 2: 트랙별 MIDI·악보 추출 (Phase 2 활성)
         p2 = QWidget()
-        QVBoxLayout(p2).addWidget(QLabel("Phase 2에서 제공될 채보 워크스페이스입니다."))
+        p2_lay = QVBoxLayout(p2)
+        p2_lay.addWidget(QLabel(
+            "완료된 분리 결과의 스템을 MIDI와 MusicXML로 변환합니다.\n"
+            "결과는 큐베이스에 드래그해 바로 쓸 수 있습니다(트랙별 .mid + 통합 .mid + .musicxml)."))
+        quant_row = QVBoxLayout()
+        quant_row.addWidget(QLabel("양자화(기록된 노트 타이밍을 그리드에 맞춤):"))
+        self._quantize_combo = QComboBox()
+        for value, label in _QUANTIZE_LABELS:
+            self._quantize_combo.addItem(label, userData=value)
+        quant_row.addWidget(self._quantize_combo)
+        p2_lay.addLayout(quant_row)
+        extract_btn = QPushButton("MIDI 추출")
+        extract_btn.clicked.connect(self.midi_extract_clicked.emit)
+        p2_lay.addWidget(extract_btn)
+        p2_lay.addStretch(1)
         self.addTab(p2, "트랙별 MIDI·악보 추출")
-        self.setTabEnabled(2, False)
-        self.setTabToolTip(2, "Phase 2 예정")
 
     def current_mode(self) -> str:
         return MODE_6STEM if self.currentIndex() == 1 else MODE_2STEM
+
+    def quantize(self) -> str:
+        """선택된 양자화 그리드(FR-04-2): none|8th|16th."""
+        return self._quantize_combo.currentData()
 
     def exclude(self) -> set[str]:
         return {s for s, cb in self._checks.items() if not cb.isChecked()}

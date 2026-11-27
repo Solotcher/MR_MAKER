@@ -37,13 +37,13 @@ def _result():
                                downbeats=np.array([0.0]))
 
 
-def _job_with_stems(tmp_path: Path, formats=("midi", "musicxml")) -> Job:
+def _job_with_stems(tmp_path: Path, transcribe_formats=("midi", "musicxml")) -> Job:
     src = tmp_path / "song.wav"
     _make_src(src)
     stems = {k: AudioBuffer(np.zeros((2, 1000), np.float32), SR) for k in ("vocals",)}
     job = Job(source=src, mode="6stem", exclude={"vocals"},
               output_dir=tmp_path / "out", formats=("wav",),
-              transcribe_formats=formats, stems=stems)
+              transcribe_formats=transcribe_formats, stems=stems)
     return job
 
 
@@ -99,12 +99,13 @@ def test_queue_auto_transcribes_after_separation(tmp_path: Path, qtbot) -> None:
         return _result()
 
     q = BatchQueue(device=CPU, infer=fake_separation, transcribe_engine=fake_transcribe)
-    job = _job_with_stems(tmp_path, formats=("wav",))
+    job = _job_with_stems(tmp_path, transcribe_formats=("midi",))
     job.source = tmp_path / "auto.wav"
     job.stems = None
     q.add(job)
     q.start()
-    qtbot.waitUntil(lambda: job.status == JobStatus.DONE, timeout=20000)
+    qtbot.waitUntil(lambda: any(p.name.endswith("_MIDI.mid") for p in job.outputs),
+                    timeout=20000)
     names = {p.name for p in job.outputs}
     assert "auto_MIDI.mid" in names, "분리 DONE 후 전사가 자동 실행됨"
     assert job.outputs

@@ -43,8 +43,8 @@ def test_workspace_tabs_present(qtbot) -> None:
     ws = Workspace()
     qtbot.addWidget(ws)
     assert ws.count() == 3
-    assert not ws.isTabEnabled(2), "Phase 2 탭 비활성"
-    assert "Phase 2" in ws.tabToolTip(2)
+    assert ws.isTabEnabled(2), "Phase 2 탭 활성화"
+    assert "MIDI" in ws.tabText(2)
 
 
 def test_workspace_exclude_from_checkboxes(qtbot) -> None:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel,
@@ -72,13 +73,15 @@ class SettingsDialog(QDialog):
 
 class MainWindow(QMainWindow):
     def __init__(self, device: Device | None = None,
-                 infer: SeparationFn | None = None) -> None:
+                 infer: SeparationFn | None = None,
+                 transcribe_engine: Callable | None = None) -> None:
         super().__init__()
         self.setWindowTitle("StudioStem AI — 로컬 MR 생성")
         self.resize(1100, 720)
         devices = detect_devices() or [Device("cpu", -1, "CPU")]
         self.selected_device = device or devices[0]
-        self.queue = BatchQueue(device=self.selected_device, infer=infer)
+        self.queue = BatchQueue(device=self.selected_device, infer=infer,
+                                transcribe_engine=transcribe_engine)
 
         # 헤더(상단 바): 타이틀 + 디바이스 배지 + 환경설정 (PRD §6-1)
         header = QWidget()
@@ -140,6 +143,7 @@ class MainWindow(QMainWindow):
 
         self.queue.notice.connect(lambda msg: self.statusBar().showMessage(msg, 8000))
         self.queue.job_updated.connect(self._on_job_updated)
+        self.workspace.midi_extract_clicked.connect(self.run_transcription)
 
     def _on_job_updated(self, row: int) -> None:
         """작업 완료 시 결과를 파형 뷰어/플레이어에 로드한다(FR-05-1)."""
@@ -223,3 +227,17 @@ class MainWindow(QMainWindow):
     def _open_output_folder(self) -> None:
         import os
         os.startfile(self.export_bar.output_dir())  # noqa: S606 — Windows 탐색기 열기
+
+    def run_transcription(self) -> None:
+        """완료된 분리 결과(최근 1개)의 스템을 MIDI/MusicXML로 전사한다(FR-04)."""
+        from studiostem.pipeline.job import JobStatus
+        done = [j for j in self.queue.jobs
+                if j.status == JobStatus.DONE and j.stems]
+        if not done:
+            self.statusBar().showMessage("먼저 분리를 완료하십시오 — 전사할 스템이 없습니다", 8000)
+            return
+        job = done[-1]
+        job.transcribe_formats = ("midi", "musicxml")
+        job.quantize = self.workspace.quantize()
+        job.status = JobStatus.QUEUED  # 전사 단계 재실행(오디오 outputs는 유지)
+        self.queue.start()
