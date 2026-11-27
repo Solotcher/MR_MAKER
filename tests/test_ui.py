@@ -138,3 +138,63 @@ def test_player_solo_and_seek(qtbot) -> None:
     p.solo("MR")
     assert p._sinks["MR"].volume() == 1.0
     assert p._sinks["원본"].volume() == 0.0, "솔로: 나머지 전부 뮤트"
+
+
+# ── Task 8: 내보내기 연결 + 토스트 + 완료 시 뷰어 로드 ────────────────────────
+
+import wave as _wave  # noqa: E402
+
+from studiostem.pipeline.job import JobStatus  # noqa: E402
+from studiostem.separation.engine import STEMS_6  # noqa: E402
+
+
+def _make_src_wav(path: Path, dur: float = 1.0) -> None:
+    t = np.arange(int(SR * dur)) / SR
+    x = (0.2 * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _wave.open(str(path), "wb") as wf:
+        wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(SR)
+        wf.writeframes(np.stack([x, x]).T.tobytes())
+
+
+def _good_separation(buf, mode, device):
+    n = buf.samples.shape[1]
+    t = np.arange(n) / SR
+    x = (0.1 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    one = AudioBuffer(np.stack([x, x]), SR)
+    return {k: one for k in STEMS_6}
+
+
+def test_start_button_enqueues_and_processes(qtbot, tmp_path: Path) -> None:
+    src = tmp_path / "in.wav"
+    _make_src_wav(src)
+    win = MainWindow(device=CPU, infer=_good_separation)
+    qtbot.addWidget(win)
+    win.export_bar.set_output_dir(tmp_path / "out")
+    win.add_files([src])
+    win.export_bar.start_clicked.emit()  # [변환 시작] 클릭과 동일
+    qtbot.waitUntil(lambda: win.queue.jobs and
+                    win.queue.jobs[0].status == JobStatus.DONE, timeout=20000)
+    assert (tmp_path / "out" / "in_MR.wav").exists()
+
+
+def test_notice_shows_toast(qtbot) -> None:
+    win = MainWindow(device=CPU, infer=_good_separation)
+    qtbot.addWidget(win)
+    win.queue.notice.emit("song.wav: CPU로 재처리 완료")
+    assert "재처리" in win.statusBar().currentMessage(), "notice → 상태바 토스트(FR-01-3)"
+
+
+def test_done_loads_viewers(qtbot, tmp_path: Path) -> None:
+    src = tmp_path / "in2.wav"
+    _make_src_wav(src)
+    win = MainWindow(device=CPU, infer=_good_separation)
+    qtbot.addWidget(win)
+    win.export_bar.set_output_dir(tmp_path / "out")
+    win.add_files([src])
+    win.export_bar.start_clicked.emit()
+    qtbot.waitUntil(lambda: win.queue.jobs and
+                    win.queue.jobs[0].status == JobStatus.DONE, timeout=20000)
+    assert "MR" in win.view_ab.track_names(), "완료 시 A/B 뷰어에 MR 로드"
+    assert "vocals" in win.view_stems.track_names(), "완료 시 스템 뷰어에 스템 로드"
+    assert set(win.player_stems._tracks) == set(STEMS_6)

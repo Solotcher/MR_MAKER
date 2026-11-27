@@ -97,6 +97,8 @@ class MainWindow(QMainWindow):
         stem_widget = QWidget()
         stem_lay = QVBoxLayout(stem_widget)
         stem_lay.addWidget(self.view_stems, 1)
+        self._stem_controls_host = stem_lay
+        self._mixer_controls = None
         self.workspace.set_center_widget(1, stem_widget)
         self.queue_panel.files_added.connect(self.add_files)
         self.export_bar.start_clicked.connect(self.queue.start)
@@ -113,6 +115,59 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.queue.notice.connect(lambda msg: self.statusBar().showMessage(msg, 8000))
+        self.queue.job_updated.connect(self._on_job_updated)
+
+    def _on_job_updated(self, row: int) -> None:
+        """작업 완료 시 결과를 파형 뷰어/플레이어에 로드한다(FR-05-1)."""
+        jobs = self.queue.jobs
+        if row >= len(jobs):
+            return
+        job = jobs[row]
+        if job.status.name != "DONE" or not job.stems:
+            return
+        try:
+            from studiostem.audio.io import decode
+            original = decode(job.source)
+            self.view_ab.set_track("원본", original)
+            self.player_ab.load({"원본": original})
+            mr_buf = next((decode(p) for p in job.outputs
+                           if p.stem.endswith("_MR") and p.suffix == ".wav"), None)
+            if mr_buf is not None:
+                self.view_ab.set_track("MR", mr_buf)
+                self.player_ab.load({"원본": original, "MR": mr_buf})
+            for name, buf in job.stems.items():
+                self.view_stems.set_track(name, buf)
+            self.player_stems.load(dict(job.stems))
+            self._build_stem_controls()
+        except Exception:  # noqa: BLE001 — 뷰어 로딩 실패가 작업 상태를 훼손하지 않게
+            pass
+
+    def _build_stem_controls(self) -> None:
+        """멀티트랙 믹서 컨트롤: 재생/일시정지 + 트랙별 Solo/Mute (PRD §6-3)."""
+        old = self._mixer_controls
+        if old is not None:
+            old.setParent(None)
+            old.deleteLater()
+        bar = QWidget()
+        h = QHBoxLayout(bar)
+        h.setContentsMargins(0, 0, 0, 0)
+        play = QPushButton("재생")
+        pause = QPushButton("일시정지")
+        play.clicked.connect(self.player_stems.play)
+        pause.clicked.connect(self.player_stems.pause)
+        h.addWidget(play)
+        h.addWidget(pause)
+        for name in self.view_stems.track_names():
+            s_btn = QPushButton(f"S:{name}")
+            s_btn.clicked.connect(lambda _=False, n=name: self.player_stems.solo(n))
+            m_btn = QPushButton(f"M:{name}")
+            m_btn.clicked.connect(lambda _=False, n=name:
+                                  self.player_stems.set_mute(n, n not in self.player_stems._muted))
+            h.addWidget(s_btn)
+            h.addWidget(m_btn)
+        h.addStretch(1)
+        self._mixer_controls = bar
+        self._stem_controls_host.insertWidget(0, bar)
 
     def add_files(self, paths: list[Path]) -> None:
         """DnD/파일 대화상자 공통 진입점. 지원 포맷만 등록(FR-02-1)."""

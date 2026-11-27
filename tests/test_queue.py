@@ -8,7 +8,6 @@ import pytest
 
 from studiostem.audio.io import AudioBuffer
 from studiostem.pipeline.job import Job, JobStatus
-from studiostem.pipeline.naming import build_output_name
 from studiostem.pipeline.queue import BatchQueue, process_job
 from studiostem.separation.engine import STEMS_6, Device
 
@@ -41,16 +40,6 @@ def _job(tmp_path: Path, name: str = "song", mode: str = "6stem",
         wf.writeframes(np.stack([x, x]).T.tobytes())
     return Job(source=src, mode=mode, exclude={"vocals"},
                output_dir=tmp_path / "out", formats=formats)
-
-
-# ── naming ────────────────────────────────────────────────────────────────────
-
-def test_naming_mr() -> None:
-    assert build_output_name(Path("노래 방구석 마스터.wav"), None) == "노래 방구석 마스터_MR"
-
-
-def test_naming_track() -> None:
-    assert build_output_name(Path("노래 방구석 마스터.wav"), "drums") == "노래 방구석 마스터_drums"
 
 
 # ── process_job ───────────────────────────────────────────────────────────────

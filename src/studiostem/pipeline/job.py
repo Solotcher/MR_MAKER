@@ -36,3 +36,6 @@ class Job:
     outputs: tuple[Path, ...] = ()
     reprocessed: bool = False  # NFR-02 자동 재처리 발생 여부(토스트용)
     cancelled: bool = False    # 런타임 취소 플래그(협동 취소, FR-02-3)
+    # 런타임 전용: 마지막 분리 스템(뷰어/플레이어 로드용, 디스크 미기록).
+    # 메모리 비고: 6-stem 4분곡 기준 약 170MB — 대기열이 길어지면 마지막 작업만 유지할 것.
+    stems: dict | None = None

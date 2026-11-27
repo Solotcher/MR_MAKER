@@ -55,6 +55,7 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
             return
         sep = infer or _default_separate(job)
         stems = sep(buf, job.mode, device)
+        job.stems = stems
         if _cancelled():
             job.status = JobStatus.CANCELLED
             return
