@@ -75,3 +75,66 @@ def test_settings_dialog_selection(qtbot) -> None:
     assert dlg.chosen_device() == devices[1], "FR-01-2 수동 백엔드 선택"
     dlg.select_backend("auto")
     assert dlg.chosen_device() == devices[0], "자동 = 최적 디바이스"
+
+
+# ── Task 7: 파형 뷰어 + A/B 플레이어 (FR-05-1) ───────────────────────────────
+
+import numpy as np  # noqa: E402
+
+from studiostem.audio.io import AudioBuffer  # noqa: E402
+from studiostem.ui.waveform import Player, WaveformView, waveform_peaks  # noqa: E402
+
+SR = 44100
+
+
+def _stereo(n: int = SR, amp: float = 0.5) -> AudioBuffer:
+    t = np.arange(n) / SR
+    x = amp * np.sin(2 * np.pi * 440 * t)
+    return AudioBuffer(np.stack([x, x]).astype(np.float32), SR)
+
+
+def test_waveform_peaks_shape_and_range() -> None:
+    peaks = waveform_peaks(_stereo().samples, 100)
+    assert peaks.shape == (100, 2)
+    assert np.all(peaks[:, 0] <= peaks[:, 1]), "min <= max"
+    assert np.all(np.abs(peaks) <= 1.0 + 1e-6)
+
+
+def test_waveform_view_accepts_tracks(qtbot) -> None:
+    view = WaveformView()
+    qtbot.addWidget(view)
+    view.set_track("원본", _stereo())
+    view.set_track("MR", _stereo(0.2))
+    view.set_position(1.5)
+    assert view.track_names() == ["원본", "MR"]
+
+
+def _has_audio_output() -> bool:
+    from PySide6.QtMultimedia import QMediaDevices
+    return len(QMediaDevices.audioOutputs()) > 0
+
+
+def test_player_mute_no_restart(qtbot) -> None:
+    if not _has_audio_output():
+        pytest.skip("오디오 출력 장치 없음")
+    p = Player()
+    p.load({"원본": _stereo(), "MR": _stereo(0.2)})
+    p.play()
+    qtbot.wait(100)
+    p.set_mute("원본", True)
+    assert p._sinks["원본"].volume() == 0.0, "재생 재시작 없이 뮤트 전환(FR-05-1)"
+    assert p._sinks["MR"].volume() == 1.0
+
+
+def test_player_solo_and_seek(qtbot) -> None:
+    if not _has_audio_output():
+        pytest.skip("오디오 출력 장치 없음")
+    p = Player()
+    p.load({"원본": _stereo(), "MR": _stereo(0.2)})
+    p.play()
+    with qtbot.waitSignal(p.position_changed, timeout=2000) as blocker:
+        p.seek(1.5)
+    assert blocker.args and abs(blocker.args[0] - 1.5) < 0.2
+    p.solo("MR")
+    assert p._sinks["MR"].volume() == 1.0
+    assert p._sinks["원본"].volume() == 0.0, "솔로: 나머지 전부 뮤트"

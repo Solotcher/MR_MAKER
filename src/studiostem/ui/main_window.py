@@ -83,6 +83,21 @@ class MainWindow(QMainWindow):
         self.workspace = Workspace()
         self.export_bar = ExportBar()
         self.queue_panel = QueuePanel(self.queue)
+
+        # 파형 뷰어 + A/B 플레이어(FR-05-1): 탭 0 = 원본/MR, 탭 1 = 개별 스템
+        from studiostem.ui.waveform import Player, WaveformView
+        self.view_ab = WaveformView()
+        self.player_ab = Player(self)
+        self.view_stems = WaveformView()
+        self.player_stems = Player(self)
+        ab_widget = QWidget()
+        ab_lay = QVBoxLayout(ab_widget)
+        ab_lay.addWidget(self.view_ab, 1)
+        self.workspace.set_center_widget(0, ab_widget)
+        stem_widget = QWidget()
+        stem_lay = QVBoxLayout(stem_widget)
+        stem_lay.addWidget(self.view_stems, 1)
+        self.workspace.set_center_widget(1, stem_widget)
         self.queue_panel.files_added.connect(self.add_files)
         self.export_bar.start_clicked.connect(self.queue.start)
         self.export_bar.open_folder_clicked.connect(self._open_output_folder)
