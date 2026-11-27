@@ -89,8 +89,11 @@ def test_queue_auto_transcribes_after_separation(tmp_path: Path, qtbot) -> None:
     _make_src(tmp_path / "auto.wav")
 
     def fake_separation(buf, mode, device):
-        z = AudioBuffer(np.zeros((2, 1000), np.float32), SR)
-        return {k: z for k in STEMS_6}
+        # NFR-02 무음 재처리를 피하기 위해 소리 있는 스템 반환
+        t = np.arange(1000) / SR
+        x = (0.1 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+        one = AudioBuffer(np.stack([x, x]), SR)
+        return {k: one for k in STEMS_6}
 
     def fake_transcribe(stems, quantize, **kw):
         return _result()
