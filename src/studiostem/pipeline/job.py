@@ -1,0 +1,38 @@
+"""작업 데이터 모델 (FR-02-3 대기열 항목)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+from typing import Callable
+
+from studiostem.audio.io import AudioBuffer
+from studiostem.separation.engine import Device
+
+
+class JobStatus(str, Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+SeparationFn = Callable[[AudioBuffer, str, Device], dict[str, AudioBuffer]]
+"""separate()의 주입 계약 — 테스트에서 fake 분리기로 대체한다."""
+
+
+@dataclass
+class Job:
+    source: Path
+    mode: str                  # "2stem" | "6stem"
+    exclude: set[str]          # MR 재합성 제외 스템(FR-03-1)
+    output_dir: Path
+    formats: tuple[str, ...]   # "wav"|"mp3"|"flac" 조합(FR-05-2)
+    normalize: bool = True
+    status: JobStatus = JobStatus.QUEUED
+    progress: float = 0.0      # 0.0~1.0
+    error: str | None = None
+    outputs: tuple[Path, ...] = ()
+    reprocessed: bool = False  # NFR-02 자동 재처리 발생 여부(토스트용)
+    cancelled: bool = False    # 런타임 취소 플래그(협동 취소, FR-02-3)

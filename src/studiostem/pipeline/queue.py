@@ -1,0 +1,185 @@
+"""배치 대기열: 순수 처리 로직(process_job) + Qt 어댑터(BatchQueue).
+
+FR-02-3 일괄 처리/취소/재시도/우선순위, NFR-02 무결성 자동 재처리.
+process_job은 Qt에 의존하지 않는 순수 함수이고, BatchQueue는 이를
+단일 워커 스레드(QThreadPool maxThreadCount=1)에서 순차 실행만 한다.
+"""
+from __future__ import annotations
+
+from typing import Callable
+
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+
+from studiostem.audio.analyze import CLIPPING_RATIO_THRESHOLD, check_integrity
+from studiostem.audio.io import AudioBuffer, decode, encode
+from studiostem.pipeline.job import Job, JobStatus, SeparationFn
+from studiostem.pipeline.naming import build_output_name
+from studiostem.separation.engine import Device, detect_devices, separate
+
+
+def _integrity_bad(report) -> bool:
+    """NFR-02 판정: 무음, 심한 클리핑, NaN 중 하나라도 있으면 불량."""
+    return (report.is_silent or report.has_nan
+            or report.clipping_ratio > CLIPPING_RATIO_THRESHOLD)
+
+
+def _default_separate(job: Job) -> SeparationFn:
+    """프로덕션 분리기: separate()에 진행률 콜백을 연결한다(분리 구간 0~0.9)."""
+
+    def sep(buf: AudioBuffer, mode: str, device: Device) -> dict[str, AudioBuffer]:
+        return separate(buf, mode, device,
+                        on_progress=lambda p: setattr(job, "progress", p * 0.9))
+
+    return sep
+
+
+def process_job(job: Job, device: Device, cancel: Callable[[], bool],
+                infer: SeparationFn | None = None) -> None:
+    """작업 하나를 끝까지 처리한다. 실패는 raise하지 않고 job.status에 기록한다(FR-02-3).
+
+    흐름: decode → separate → synthesize_mr → check_integrity →
+    (무음|클리핑 && device가 CPU 아님) → CPU 1회 재실행 후 재검사(NFR-02) →
+    formats 전부 encode. 취소 요청 시 CANCELLED로 중단한다.
+    """
+    def _cancelled() -> bool:
+        return cancel() or job.cancelled
+
+    try:
+        job.status = JobStatus.RUNNING
+        if _cancelled():
+            job.status = JobStatus.CANCELLED
+            return
+        buf = decode(job.source)
+        if _cancelled():
+            job.status = JobStatus.CANCELLED
+            return
+        sep = infer or _default_separate(job)
+        stems = sep(buf, job.mode, device)
+        if _cancelled():
+            job.status = JobStatus.CANCELLED
+            return
+        mr = synthesize_mr_with(stems, job)
+        report = check_integrity(mr)
+        if (_integrity_bad(report) and device.backend != "cpu"):
+            # NFR-02: 오류 판정 → CPU 정밀 모드로 자동 재처리 1회
+            cpu = Device("cpu", -1, "CPU")
+            stems = sep(buf, job.mode, cpu)
+            if _cancelled():
+                job.status = JobStatus.CANCELLED
+                return
+            mr = synthesize_mr_with(stems, job)
+            report = check_integrity(mr)
+            job.reprocessed = True
+        if _integrity_bad(report):
+            job.status = JobStatus.FAILED
+            job.error = "출력 무결성 검사 실패(무음/클리핑/NaN) — CPU 재처리 후에도 동일"
+            return
+        if _cancelled():
+            job.status = JobStatus.CANCELLED
+            return
+        outputs: list[Path] = []
+        base = build_output_name(job.source, None)
+        for fmt in job.formats:
+            outputs.append(encode(mr, job.output_dir / f"{base}.{fmt}"))
+        job.outputs = tuple(outputs)
+        job.progress = 1.0
+        job.status = JobStatus.DONE
+    except Exception as e:  # noqa: BLE001 — 개별 실패는 큐 전체를 중단시키지 않는다
+        job.status = JobStatus.FAILED
+        job.error = f"{type(e).__name__}: {e}"[:300]
+
+
+def synthesize_mr_with(stems: dict[str, AudioBuffer], job: Job) -> AudioBuffer:
+    """Job 옵션(exclude, normalize)으로 MR을 합성한다(의존성 명시용 래퍼)."""
+    from studiostem.separation.mixer import synthesize_mr
+    return synthesize_mr(stems, job.exclude, job.normalize)
+
+
+class _Worker(QRunnable):
+    def __init__(self, queue: "BatchQueue") -> None:
+        super().__init__()
+        self._q = queue
+
+    def run(self) -> None:
+        self._q._run_pending()
+
+
+class BatchQueue(QObject):
+    job_updated = Signal(int)   # row
+    jobs_reset = Signal()
+    notice = Signal(str)        # 폴백/재처리/실패 알림(Task 8 토스트가 소비)
+
+    def __init__(self, device: Device | None = None,
+                 infer: SeparationFn | None = None) -> None:
+        super().__init__()
+        self._jobs: list[Job] = []
+        self._device = device
+        self._infer = infer
+        self._pool = QThreadPool(self)
+        self._pool.setMaxThreadCount(1)  # 순차 처리(FR-02-3)
+        self._running = False
+
+    @property
+    def jobs(self) -> list[Job]:
+        return self._jobs
+
+    def add(self, job: Job) -> int:
+        self._jobs.append(job)
+        self.jobs_reset.emit()
+        return len(self._jobs) - 1
+
+    def move(self, row: int, delta: int) -> None:
+        """대기 중인 작업의 우선순위를 ±이동한다(FR-02-3)."""
+        if not (0 <= row < len(self._jobs)):
+            return
+        job = self._jobs[row]
+        target = row + delta
+        if job.status != JobStatus.QUEUED or not (0 <= target < len(self._jobs)):
+            return
+        other = self._jobs[target]
+        if other.status != JobStatus.QUEUED:
+            return
+        self._jobs[row], self._jobs[target] = other, job
+        self.jobs_reset.emit()
+
+    def cancel(self, row: int) -> None:
+        job = self._jobs[row]
+        if job.status == JobStatus.QUEUED:
+            job.status = JobStatus.CANCELLED
+            self.job_updated.emit(self._jobs.index(job))
+        elif job.status == JobStatus.RUNNING:
+            job.cancelled = True  # 협동 취소: 다음 단계 경계에서 CANCELLED로 전환
+
+    def retry(self, row: int) -> None:
+        job = self._jobs[row]
+        if job.status in (JobStatus.FAILED, JobStatus.CANCELLED):
+            job.status = JobStatus.QUEUED
+            job.error = None
+            job.outputs = ()
+            job.progress = 0.0
+            job.reprocessed = False
+            job.cancelled = False
+            self.jobs_reset.emit()
+
+    def start(self) -> None:
+        if self._running:
+            return
+        self._running = True
+        self._pool.start(_Worker(self))
+
+    # ── 워커 스레드에서만 호출 ────────────────────────────────────────────────
+    def _run_pending(self) -> None:
+        try:
+            device = self._device or (detect_devices() or [Device("cpu", -1, "CPU")])[0]
+            for row, job in enumerate(list(self._jobs)):
+                if job.status != JobStatus.QUEUED:
+                    continue
+                process_job(job, device, cancel=lambda j=job: j.cancelled,
+                            infer=self._infer)
+                self.job_updated.emit(row)
+                if job.reprocessed and job.status == JobStatus.DONE:
+                    self.notice.emit(f"{job.source.name}: 출력 이상 감지 → CPU로 재처리 완료")
+                elif job.status == JobStatus.FAILED:
+                    self.notice.emit(f"{job.source.name}: 처리 실패 — {job.error}")
+        finally:
+            self._running = False

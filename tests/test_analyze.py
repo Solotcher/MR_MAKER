@@ -33,3 +33,11 @@ def test_integrity_clipped() -> None:
     r = check_integrity(buf)
     assert r.clipping_ratio > 0.001
     assert not r.is_silent
+
+
+def test_integrity_nan() -> None:
+    x = np.zeros((2, SR), np.float32)
+    x[0, 100] = np.float32("nan")  # FP16 부작용 시나리오(NFR-02)
+    buf = AudioBuffer(x, SR)
+    r = check_integrity(buf)
+    assert r.has_nan

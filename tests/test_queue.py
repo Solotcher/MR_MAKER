@@ -1,0 +1,180 @@
+"""pipeline 계약 테스트 (FR-02-3 대기열, NFR-02 자동 재처리, FR-05-2 파일명)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from studiostem.audio.io import AudioBuffer
+from studiostem.pipeline.job import Job, JobStatus
+from studiostem.pipeline.naming import build_output_name
+from studiostem.pipeline.queue import BatchQueue, process_job
+from studiostem.separation.engine import STEMS_6, Device
+
+SR = 44100
+CPU = Device("cpu", -1, "CPU")
+DML = Device("dml", 0, "AMD (DirectML)")
+
+
+def _good_stems(n: int = 4410, amp: float = 0.3) -> dict[str, AudioBuffer]:
+    t = np.arange(n) / SR
+    x = amp * np.sin(2 * np.pi * 220 * t)
+    buf = AudioBuffer(np.stack([x, x]).astype(np.float32), SR)
+    return {k: buf for k in STEMS_6}
+
+
+def _silent_stems(n: int = 4410) -> dict[str, AudioBuffer]:
+    z = AudioBuffer(np.zeros((2, n), np.float32), SR)
+    return {k: z for k in STEMS_6}
+
+
+def _job(tmp_path: Path, name: str = "song", mode: str = "6stem",
+         formats: tuple[str, ...] = ("wav",)) -> Job:
+    src = tmp_path / "in" / f"{name}.wav"
+    src.parent.mkdir(parents=True, exist_ok=True)
+    import wave
+    t = np.arange(SR) / SR
+    x = (0.3 * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
+    with wave.open(str(src), "wb") as wf:
+        wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(SR)
+        wf.writeframes(np.stack([x, x]).T.tobytes())
+    return Job(source=src, mode=mode, exclude={"vocals"},
+               output_dir=tmp_path / "out", formats=formats)
+
+
+# ── naming ────────────────────────────────────────────────────────────────────
+
+def test_naming_mr() -> None:
+    assert build_output_name(Path("노래 방구석 마스터.wav"), None) == "노래 방구석 마스터_MR"
+
+
+def test_naming_track() -> None:
+    assert build_output_name(Path("노래 방구석 마스터.wav"), "drums") == "노래 방구석 마스터_drums"
+
+
+# ── process_job ───────────────────────────────────────────────────────────────
+
+def test_process_job_success(tmp_path: Path) -> None:
+    job = _job(tmp_path, formats=("wav", "mp3"))
+    process_job(job, CPU, cancel=lambda: False,
+                infer=lambda buf, mode, device: _good_stems(buf.samples.shape[1]))
+    assert job.status == JobStatus.DONE
+    names = [p.name for p in job.outputs]
+    assert "song_MR.wav" in names and "song_MR.mp3" in names
+    assert all(p.exists() for p in job.outputs)
+
+
+def test_process_job_silence_reprocess(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def fake(buf, mode, device):
+        calls.append(device.backend)
+        return _silent_stems() if device.backend == "dml" else _good_stems()
+
+    job = _job(tmp_path)
+    process_job(job, DML, cancel=lambda: False, infer=fake)
+    assert calls == ["dml", "cpu"], "무음 출력 → CPU 1회 재실행(NFR-02)"
+    assert job.reprocessed
+    assert job.status == JobStatus.DONE
+
+
+def test_process_job_silence_on_cpu_fails(tmp_path: Path) -> None:
+    job = _job(tmp_path)
+    process_job(job, CPU, cancel=lambda: False,
+                infer=lambda buf, mode, device: _silent_stems())
+    assert job.status == JobStatus.FAILED
+    assert job.error is not None
+
+
+def test_process_job_clipping_reprocess(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def fake(buf, mode, device):
+        calls.append(device.backend)
+        if device.backend == "dml":
+            bad = AudioBuffer(np.full((2, 4410), 1.0, np.float32), SR)
+            return {k: bad for k in STEMS_6}  # 전부 포화 → 클리핑
+        return _good_stems(amp=0.1)  # 노멀라이즈 off여도 합 피크 0.5로 무클리핑
+
+    job = _job(tmp_path)
+    job.normalize = False  # 정규화가 클리핑을 지워버리므로 off 시나리오로 검증
+    process_job(job, DML, cancel=lambda: False, infer=fake)
+    assert calls == ["dml", "cpu"]
+    assert job.reprocessed and job.status == JobStatus.DONE
+
+
+def test_cancel_mid_run(tmp_path: Path) -> None:
+    job = _job(tmp_path)
+    state = {"cancelled": False}
+
+    def cancel():
+        return state["cancelled"]
+
+    def fake(buf, mode, device):
+        state["cancelled"] = True  # 분리 중 취소 요청 시뮬레이션
+        return _good_stems()
+
+    process_job(job, CPU, cancel=cancel, infer=fake)
+    assert job.status == JobStatus.CANCELLED
+    assert job.outputs == (), "취소 시 출력 없음"
+
+
+# ── BatchQueue ────────────────────────────────────────────────────────────────
+
+def test_failed_job_does_not_stop_queue(tmp_path: Path, qtbot) -> None:
+    def fail_first(buf, mode, device):
+        if not hasattr(fail_first, "called"):
+            fail_first.called = True
+            raise RuntimeError("고장난 입력")
+        return _good_stems(buf.samples.shape[1])
+
+    q = BatchQueue(device=CPU, infer=fail_first)
+    q.add(_job(tmp_path, "bad"))
+    q.add(_job(tmp_path, "good"))
+    q.start()
+    qtbot.waitUntil(lambda: all(j.status in (JobStatus.DONE, JobStatus.FAILED)
+                                for j in q.jobs), timeout=10000)
+    assert q.jobs[0].status == JobStatus.FAILED
+    assert q.jobs[1].status == JobStatus.DONE, "실패 작업이 대기열을 중단시키지 않음"
+
+
+def test_batchqueue_move_priority(tmp_path: Path, qtbot) -> None:
+    order: list[str] = []
+
+    def fake(buf, mode, device):
+        order.append(buf.samples.shape)
+        return _good_stems(buf.samples.shape[1])
+
+    q = BatchQueue(device=CPU, infer=fake)
+    for name in ("first", "second", "third"):
+        q.add(_job(tmp_path, name))
+    q.move(2, -1)
+    assert [j.source.stem for j in q.jobs] == ["first", "third", "second"]
+    q.start()
+    qtbot.waitUntil(lambda: all(j.status == JobStatus.DONE for j in q.jobs),
+                    timeout=10000)
+    assert len(order) == 3
+
+
+def test_batchqueue_retry(tmp_path: Path, qtbot) -> None:
+    q = BatchQueue(device=CPU, infer=lambda buf, mode, device: _good_stems())
+    q.add(_job(tmp_path, "r"))
+    q.jobs[0].status = JobStatus.FAILED
+    q.retry(0)
+    assert q.jobs[0].status == JobStatus.QUEUED
+
+
+def test_batchqueue_notice_on_reprocess(tmp_path: Path, qtbot) -> None:
+    calls: list[str] = []
+
+    def fake(buf, mode, device):
+        calls.append(device.backend)
+        return _silent_stems() if device.backend == "dml" else _good_stems()
+
+    q = BatchQueue(device=DML, infer=fake)
+    q.add(_job(tmp_path, "n"))
+    with qtbot.waitSignal(q.notice, timeout=10000):
+        q.start()
+    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
+    assert q.jobs[0].reprocessed

@@ -18,6 +18,7 @@ class IntegrityReport:
     peak_dbfs: float
     is_silent: bool
     clipping_ratio: float
+    has_nan: bool  # FP16 추론 부작용 NaN 감지(NFR-02) — True면 무결성 실패
 
 
 def _dbfs(amplitude: float) -> float:
@@ -25,11 +26,14 @@ def _dbfs(amplitude: float) -> float:
 
 
 def check_integrity(buf: AudioBuffer) -> IntegrityReport:
-    """MR/스템 출력의 무음·클리핑을 판정한다. 개별 스템이 아닌 믹스 출력에 적용."""
+    """MR/스템 출력의 무음·클리핑·NaN을 판정한다. 믹스 출력에 적용."""
     x = buf.samples.astype(np.float64)
     if x.size == 0:
         return IntegrityReport(rms_dbfs=-240.0, peak_dbfs=-240.0,
-                               is_silent=True, clipping_ratio=0.0)
+                               is_silent=True, clipping_ratio=0.0, has_nan=False)
+    has_nan = bool(np.isnan(x).any())
+    if has_nan:
+        x = np.nan_to_num(x, nan=0.0)  # 통계는 0 기여로 계산, 판정은 has_nan이 담당
     rms = float(np.sqrt(np.mean(np.square(x))))
     peak = float(np.abs(x).max())
     clipping_ratio = float(np.mean(np.abs(x) >= CLIP_LEVEL))
@@ -38,4 +42,5 @@ def check_integrity(buf: AudioBuffer) -> IntegrityReport:
         peak_dbfs=_dbfs(peak),
         is_silent=_dbfs(rms) < SILENCE_DBFS,
         clipping_ratio=clipping_ratio,
+        has_nan=has_nan,
     )
