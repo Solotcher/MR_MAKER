@@ -130,7 +130,7 @@ def test_player_solo_and_seek(qtbot) -> None:
     if not _has_audio_output():
         pytest.skip("오디오 출력 장치 없음")
     p = Player()
-    p.load({"원본": _stereo(), "MR": _stereo(0.2)})
+    p.load({"원본": _stereo(n=SR * 3), "MR": _stereo(n=SR * 3, amp=0.2)})
     p.play()
     with qtbot.waitSignal(p.position_changed, timeout=2000) as blocker:
         p.seek(1.5)

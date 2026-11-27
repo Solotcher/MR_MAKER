@@ -97,6 +97,7 @@ class Player(QObject):
         super().__init__(parent)
         self._tracks: dict[str, AudioBuffer] = {}
         self._sinks: dict[str, QAudioSink] = {}
+        self._io: dict[str, object] = {}  # push 모드 QIODevice (sink.start() 반환)
         self._muted: set[str] = set()
         self._offset: dict[str, int] = {}
         self._pcm: dict[str, bytes] = {}
@@ -138,29 +139,30 @@ class Player(QObject):
         self._ensure_sinks()
         for name, sink in self._sinks.items():
             if sink.state() != QtAudio.State.ActiveState:
-                sink.start()
+                self._io[name] = sink.start()  # push 모드 QIODevice
         self._feed.start()
         self._pos_timer.start()
 
     def pause(self) -> None:
         for sink in self._sinks.values():
-            sink.pause()
+            sink.suspend()
         self._feed.stop()
 
     def stop(self) -> None:
         for sink in self._sinks.values():
             sink.stop()
+        self._io.clear()
         self._feed.stop()
         self._pos_timer.stop()
 
     def seek(self, sec: float) -> None:
         sec = max(0.0, min(sec, self._duration() or 0.0))
         if self._sinks:
-            frame = int(sec * self._sr) * self._ch * 4  # float32 스테레오 프레임
+            frame = int(sec * self._sr) * self._ch * 4  # float32 인터리브 프레임
             for name, sink in self._sinks.items():
                 sink.stop()
                 self._offset[name] = frame
-                sink.start()
+                self._io[name] = sink.start()
             self._push_buffers()
         self.position_changed.emit(sec)
         self._pos_timer.start()
@@ -186,12 +188,16 @@ class Player(QObject):
 
     def _push_buffers(self) -> None:
         for name, sink in self._sinks.items():
+            io = self._io.get(name)
             data = self._pcm.get(name, b"")
             off = self._offset.get(name, 0)
-            if off >= len(data):
+            if io is None or off >= len(data):
                 continue
-            chunk = data[off:off + 65536]
-            written = sink.write(chunk)
+            free = sink.bytesFree()
+            if free <= 0:
+                continue
+            chunk = data[off:off + min(65536, free)]
+            written = io.write(chunk)
             self._offset[name] = off + written
 
     def _emit_position(self) -> None:
