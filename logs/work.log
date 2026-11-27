@@ -1,6 +1,24 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-28 00:40:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: shell(별도 venv 설치·스파이크 실행), write(스파이크 스크립트·결과 문서·계획 문서), subagent/oracle(사용 없음 — 스파이크는 직접 수행)
+TYPE: Phase 2 전사 스택 스파이크 + V1.1 계획 작성
+TARGET: spikes/spike_basic_pitch.py, spikes/spike_beat_adtof.py, spikes/RESULTS_TRANSCRIBE.md, .venv-transcribe/, docs/superpowers/plans/2026-11-28-studiostem-phase2.md
+DESCRIPTION: 사용자 확정 설계(큐베이스 이관용 — PDF/악보 렌더링 제외, MIDI 중심)에 따라 전사 스택 스파이크 실행. 결과: basic-pitch 0.4.0 --no-deps(ONNX 경로, TF 불요) 4분 스템 2.6초·피치벤드 포함, adtof-pytorch(torch 2.15 CPU) ~6초·GM 드럼맵(35/38/42/47)+is_drum 확인·가중치 패키지 내장, beat-this 8.2초·120BPM 클릭 트랙 정확 검출(다운비트 31/30), music21 MIDI→MusicXML 0.2초. Python 3.11 유지 가능(librosa 0.10.2). 판정 go. V1.1 구현 계획 작성(태스크 7개: 환경 통합(numpy<2)→전사 엔진→MIDI/MusicXML 산출→양자화→파이프라인→UI 탭→패키징). 주의: beat-this 체크포인트는 패키징 시 번들 필요(NFR-03).
+RESULT: 성공(스파이크 go, 계획 문서 저장 — 사용자 검토 대기)
+
+---
+[2026-11-27 22:50:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: write(런처 스크립트), shell(git 커밋)
+TYPE: 이 PC 전용 런처 추가 (사용자 요청 반영: 타 머신 배포 불필요)
+TARGET: StudioStem.exe.launcher.ps1, "StudioStem 실행.bat"
+DESCRIPTION: 이 PC 전용 사용 확정에 따라 dist exe 대신 .venv 직접 실행 런처 제공(PYTHONPATH=src, python -m studiostem.app). 시작 속도↑, 코드 수정 즉시 반영. exe(dist/)는 필요 시 재빌드용으로 유지.
+RESULT: 성공(커밋 d36837e)
+
+---
 [2026-11-27 22:30:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: oracle 서브에이전트(독립 코드 리뷰), shell(pytest·git·재빌드·스모크·워크스페이스 정리), edit(리저·테스트·소스)

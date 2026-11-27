@@ -5,6 +5,7 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-*/
 .pytest_cache/
 
 # 빌드 산출물
