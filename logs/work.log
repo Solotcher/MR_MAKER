@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-27 20:05:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: shell(pytest·git·task-start/done 스크립트), write(테스트·구현·pyproject), read(브리프), edit(리저·RESULTS.md)
+TYPE: Task 1 스파이크 완료 + Task 2 오디오 I/O 구현 완료
+TARGET: spikes/*, requirements-spike.txt, pyproject.toml, src/studiostem/audio/io.py, tests/test_io.py
+DESCRIPTION: [Task 1] DML 디버깅 완료: OOM(0x8007000E)은 ORT-directml 1.24.4/1.20.1/1.19.2 전 버전·모델 크기 무관·세션 옵션 부분 완화 없음, 관찰 성공률 3/13의 드라이버 레벨 비결정성으로 확정. 최종 실측: CPU 2-Stem 112.5초(NFR-01 CPU ≤120초 충족), 6-Stem 126.2초, DML 양 모델 실패 → 판정 conditional-go(CPU 폴백 설계 유효, DML은 베스트에포트). RESULTS.md에 디버깅 요약 기록. [Task 2] TDD로 audio.io 구현: ffmpeg 파이프 단일 경로 decode/encode/metadata, FR-02-1 전 포맷(WAV 16/24/32bit·MP3·M4A·OGG·FLAC) 테스트 7건 전부 통과. pytest Windows 임시디렉터리 정리 오류는 --basetemp=.tmp/pytest로 회피.
+RESULT: 성공(Task 1 커밋 226e030, Task 2 커밋 1b94f13, 테스트 7/7)
+
+---
 [2026-11-27 18:05:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: shell(venv 생성·pip 설치·git 초기화·SDD 스크립트), write(spike 스크립트·requirements), read(브리프), edit(리저)

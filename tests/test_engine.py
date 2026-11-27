@@ -1,0 +1,124 @@
+"""separation.engine 계약 테스트 (FR-01-1/2/3, FR-03-1)."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from studiostem.audio.io import AudioBuffer
+from studiostem.separation.engine import (
+    STEMS_2,
+    STEMS_6,
+    Device,
+    SeparationError,
+    detect_devices,
+    separate,
+)
+
+SR = 44100
+N = 1024
+
+
+def _buf() -> AudioBuffer:
+    return AudioBuffer(samples=np.zeros((2, N), dtype=np.float32), sample_rate=SR)
+
+
+def _raw4(n: int = N) -> dict[str, np.ndarray]:
+    return {k: np.zeros((2, n), dtype=np.float32)
+            for k in ("vocals", "drums", "bass", "other")}
+
+
+def test_detect_devices_returns_cpu_fallback() -> None:
+    devs = detect_devices(_providers=["CPUExecutionProvider"], _adapters_fn=lambda: [])
+    assert devs, "CPU 단독 머신에서도 최소 1개 반환"
+    assert devs[-1].backend == "cpu" and devs[-1].index == -1
+    assert all(d.backend != "dml" for d in devs)
+
+
+def test_detect_devices_dml_with_label() -> None:
+    adapters = lambda: ["AMD Radeon RX 7600", "Microsoft Basic Display Adapter"]  # noqa: E731
+    devs = detect_devices(_providers=["DmlExecutionProvider", "CPUExecutionProvider"],
+                          _adapters_fn=adapters)
+    assert devs[0].backend == "dml" and devs[0].index == 0
+    assert "AMD Radeon RX 7600" in devs[0].label and "DirectML" in devs[0].label
+    assert devs[-1].backend == "cpu"
+
+
+def test_separate_2stem_keys() -> None:
+    out = separate(_buf(), "2stem", Device("cpu", -1, "CPU"), _infer=lambda b, m, d, p: _raw4(b.samples.shape[1]))
+    assert set(out) == set(STEMS_2)
+    assert out["vocals"].samples.shape == (2, N)
+    assert out["instrumental"].samples.shape == (2, N)
+
+
+def test_separate_6stem_keys() -> None:
+    fake = lambda b, m, d, p: {k: np.zeros((2, b.samples.shape[1]), np.float32) for k in STEMS_6}  # noqa: E731
+    out = separate(_buf(), "6stem", Device("cpu", -1, "CPU"), _infer=fake)
+    assert set(out) == set(STEMS_6)
+
+
+def test_separate_invalid_mode() -> None:
+    with pytest.raises(ValueError):
+        separate(_buf(), "4stem", Device("cpu", -1, "CPU"), _infer=lambda b, m, d, p: _raw4())
+
+
+def test_oom_retries_fresh_session() -> None:
+    calls: list[str] = []
+
+    def fake(buf, mode, device, on_progress):
+        calls.append(device.backend)
+        if len(calls) == 1:
+            raise RuntimeError("RUNTIME_EXCEPTION 8007000E out of memory")
+        return _raw4(buf.samples.shape[1])
+
+    out = separate(_buf(), "2stem", Device("dml", 0, "AMD (DirectML)"), _infer=fake)
+    assert calls == ["dml", "dml"], "OOM 1회 → 신규 세션 재시도로 성공"
+    assert set(out) == set(STEMS_2)
+
+
+def test_oom_falls_back_to_cpu() -> None:
+    calls: list[str] = []
+
+    def fake(buf, mode, device, on_progress):
+        calls.append(device.backend)
+        if device.backend == "dml":
+            raise RuntimeError("RUNTIME_EXCEPTION 8007000E")
+        return _raw4(buf.samples.shape[1])
+
+    out = separate(_buf(), "2stem", Device("dml", 0, "AMD (DirectML)"), _infer=fake)
+    assert calls == ["dml", "dml", "cpu"], "DML 재시도 후 CPU 폴백(FR-01-3)"
+    assert set(out) == set(STEMS_2)
+
+
+def test_non_oom_dml_error_goes_straight_to_cpu() -> None:
+    calls: list[str] = []
+
+    def fake(buf, mode, device, on_progress):
+        calls.append(device.backend)
+        if device.backend == "dml":
+            raise RuntimeError("DirectML initialization failed")
+        return _raw4(buf.samples.shape[1])
+
+    out = separate(_buf(), "2stem", Device("dml", 0, "AMD (DirectML)"), _infer=fake)
+    assert calls == ["dml", "cpu"], "비-OOM DML 오류는 재시도 없이 CPU로"
+
+
+def test_oom_cpu_also_fails_raises() -> None:
+    def fake(buf, mode, device, on_progress):
+        raise RuntimeError("8007000E")
+
+    with pytest.raises(SeparationError):
+        separate(_buf(), "2stem", Device("dml", 0, "AMD (DirectML)"), _infer=fake)
+
+
+def test_progress_callback_called() -> None:
+    vals: list[float] = []
+
+    def fake(buf, mode, device, on_progress):
+        if on_progress:
+            on_progress(0.5)
+        return _raw4(buf.samples.shape[1])
+
+    separate(_buf(), "2stem", Device("cpu", -1, "CPU"), on_progress=vals.append, _infer=fake)
+    assert len(vals) >= 1
+    assert all(0.0 <= v <= 1.0 for v in vals)
+    assert vals[-1] == 1.0, "완료 시 1.0 콜백"
