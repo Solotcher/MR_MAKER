@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QObject, QRectF, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QMediaDevices
+from PySide6.QtMultimedia import QAudioFormat, QAudioSink, QMediaDevices, QtAudio
 from PySide6.QtWidgets import QWidget
 
 from studiostem.audio.io import AudioBuffer
@@ -137,7 +137,7 @@ class Player(QObject):
     def play(self) -> None:
         self._ensure_sinks()
         for name, sink in self._sinks.items():
-            if sink.state() != QAudioSink.State.ActiveState:
+            if sink.state() != QtAudio.State.ActiveState:
                 sink.start()
         self._feed.start()
         self._pos_timer.start()
