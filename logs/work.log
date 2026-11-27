@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-27 18:05:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: shell(venv 생성·pip 설치·git 초기화·SDD 스크립트), write(spike 스크립트·requirements), read(브리프), edit(리저)
+TYPE: Task 1 DirectML 스파이크 — 환경 구축 및 스크립트 작성
+TARGET: spikes/spike_dml.py, requirements-spike.txt, .venv/, .superpowers/sdd/2026-11-27-studiostem-mvp/progress.md
+DESCRIPTION: writing-plans 계획의 Native 실행 개시(executing-plans+TDD 스킬 로드). 환경 점검 결과 AMD Radeon RX 7600(VRAM 4GB) 확인. Ruling 3건: ① uv관리형 Python 3.12.10 venv 생성 실패 → Python 3.11로 진행(Phase 1 의존성 py≥3.11 전부 충족), ② WSL bash 실패 → Git Bash 사용, ③ git 전역 신원 미설정 → 로컬 전용 설정. demucs-onnx가 일반 onnxruntime 1.32.0을 끌어와 directml 빌드를 덮어쓰는 충돌 확인 → onnxruntime-directml 1.24.4를 --no-deps --force-reinstall로 마지막 재설치, DmlExecutionProvider 확보(ort 1.24.4). demucs-onnx 0.3.4 API 파악(separate/separate_stem/load_audio, htdemucs=2-Stem 경량, htdemucs_6s=6-Stem, HF 프리빌트). 합성 4분 WAV 생성 + DML→CPU 순 실측 스파이크 스크립트 작성 후 백그라운드 실행 중.
+RESULT: 진행 중(스파이크 실측 대기)
+
+---
 [2026-11-27 17:41:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: subagent/librarian(기술 스택 검증 결과 수신), write/edit(계획 문서·로그 작성), skill(writing-plans 셀프 리뷰)

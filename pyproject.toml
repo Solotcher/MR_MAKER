@@ -1,0 +1,25 @@
+[project]
+name = "studiostem"
+version = "0.1.0"
+description = "Windows 로컬 MR 생성 및 트랙별 자동 채보 솔루션 (PRD: StudioStem AI)"
+requires-python = ">=3.11"
+dependencies = [
+    "onnxruntime-directml==1.24.4",
+    "demucs-onnx==0.3.4",
+    "PySide6==6.12.0",
+    "imageio-ffmpeg==0.8.1",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-qt"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+# Windows 전역 temp의 pytest-current 심링크 정리 PermissionError 회피
+addopts = "--basetemp=.tmp/pytest"
+
+# 설치 주의: demucs-onnx가 일반 onnxruntime을 의존성으로 끌어와 directml 빌드를
+# 같은 `onnxruntime` 모듈에 덮어쓴다. 설치 후 반드시 아래를 마지막에 실행할 것:
+#   pip install --force-reinstall --no-deps onnxruntime-directml==1.24.4
