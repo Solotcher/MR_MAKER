@@ -108,6 +108,57 @@ def synthesize_mr_with(stems: dict[str, AudioBuffer], job: Job) -> AudioBuffer:
     return synthesize_mr(stems, job.exclude, job.normalize)
 
 
+def _default_transcribe() -> Callable:
+    """프로덕션 전사기: transcribe_stems에 진행률/알림 콜백을 연결한다."""
+    from studiostem.transcribe.engine import transcribe_stems
+
+    def engine(stems, quantize, on_progress=None, on_notice=None):
+        return transcribe_stems(stems, quantize=quantize,
+                                on_progress=on_progress, on_notice=on_notice)
+
+    return engine
+
+
+def process_transcribe_job(job: Job, cancel: Callable[[], bool],
+                           engine_fn: Callable | None = None) -> None:
+    """분리 완료된 작업의 스템을 MIDI/MusicXML로 전사한다(FR-04).
+
+    job.stems가 필요하고, 산출물은 job.outputs에 확장된다. 실패는 raise하지
+    않고 job.status에 기록한다(FR-02-3).
+    """
+    def _cancelled() -> bool:
+        return cancel() or job.cancelled
+
+    try:
+        if not job.stems:
+            job.status = JobStatus.FAILED
+            job.error = "전사 대상 스템이 없습니다(분리 결과 유지 실패)"
+            return
+        if _cancelled():
+            job.status = JobStatus.CANCELLED
+            return
+        engine = engine_fn or _default_transcribe()
+        result = engine(job.stems, job.quantize,
+                        on_progress=lambda p: setattr(job, "progress", p),
+                        on_notice=lambda m: job.notices.append(m))
+        if _cancelled():
+            job.status = JobStatus.CANCELLED
+            return
+        outs = list(job.outputs)
+        from studiostem.transcribe.midi_out import write_midi_files, write_musicxml
+        outs.extend(write_midi_files(result, job.source, job.output_dir))
+        if "musicxml" in job.transcribe_formats:
+            xml = write_musicxml(result, job.source, job.output_dir)
+            if xml is not None:
+                outs.append(xml)
+        job.outputs = tuple(outs)
+        job.progress = 1.0
+        job.status = JobStatus.DONE
+    except Exception as e:  # noqa: BLE001 — 실패해도 큐는 지속(FR-02-3)
+        job.status = JobStatus.FAILED
+        job.error = f"{type(e).__name__}: {e}"[:300]
+
+
 class _Worker(QRunnable):
     def __init__(self, queue: "BatchQueue") -> None:
         super().__init__()
@@ -123,11 +174,13 @@ class BatchQueue(QObject):
     notice = Signal(str)        # 폴백/재처리/실패 알림(Task 8 토스트가 소비)
 
     def __init__(self, device: Device | None = None,
-                 infer: SeparationFn | None = None) -> None:
+                 infer: SeparationFn | None = None,
+                 transcribe_engine: Callable | None = None) -> None:
         super().__init__()
         self._jobs: list[Job] = []
         self._device = device
         self._infer = infer
+        self._transcribe_engine = transcribe_engine
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)  # 순차 처리(FR-02-3)
         self._running = False
@@ -202,6 +255,9 @@ class BatchQueue(QObject):
 
                 process_job(job, device, cancel=lambda j=job: j.cancelled,
                             infer=self._infer, on_update=on_update)
+                if job.status == JobStatus.DONE and job.transcribe_formats:
+                    process_transcribe_job(job, cancel=lambda j=job: j.cancelled,
+                                           engine_fn=self._transcribe_engine)
                 self.job_updated.emit(row)
                 for msg in job.notices:
                     self.notice.emit(msg)  # FR-01-3 폴백 토스트
