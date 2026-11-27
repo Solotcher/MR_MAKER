@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-28 08:10:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(장치 우선순위·큐 방어), shell(pytest), git
+TYPE: 장치 우선순위 CPU 우선 전환 (사용자 지시) + 종료 경합 방어
+TARGET: src/studiostem/separation/engine.py, pipeline/queue.py, tests/test_engine.py
+DESCRIPTION: 사용자 지시(DML OOM 빈발)에 따라 detect_devices 순서를 CPU 우선·GPU 후순위로 변경 — 앱 기본 장치가 CPU가 되고 환경설정에서 DML 수동 선택 가능(FR-01-2 유지). FR-01-1 원문(GPU 우선) 대체는 이 PC 한정 정책. 테스트 단언 갱신. 부수로 큐 삭제 후 잔여 워커 emit의 RuntimeError를 조용히 무시하는 방어 추가(테스트 콘솔 노이즈 + 실앱 종료 경합).
+RESULT: 성공 (커밋 028c5e6·4ed757d, 테스트 86/86)
+
+---
 [2026-11-28 07:20:00]
 MODEL: DeepSeek V4.1 Flash Free
 MCP: shell(분리 엔진 폴백 로직 확인 — 읽기 전용)
