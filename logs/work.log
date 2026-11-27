@@ -1,6 +1,15 @@
 # MRM 프로젝트 작업 로그 (work.log)
 
 ---
+[2026-11-28 01:10:00]
+MODEL: z-ai/glm-5.3-flash
+MCP: edit(.gitignore), shell(git reset --soft·rm --cached·재커밋)
+TYPE: git 오염 사고 복구 (self-annealing)
+TARGET: .gitignore, git 히스토리
+DESCRIPTION: Phase 2 스파이크 커밋 시 .venv-transcribe/(수천 파일)이 .gitignore 공백으로 추적됨(.venv/만 무시하고 .venv-*/ 미커버 — 런처 커밋 때와 동일한 패턴). 로컬 단독 리포지토리라 git reset --soft HEAD~1 후 untrack·재커밋으로 히스토리 오염 없이 해결. 최종 추적 파일 51개(커밋 d4c6f9c). 교훈: venv 계열 경로는 와일드카드(.venv-*/)로 무시할 것.
+RESULT: 성공(히스토리 클린 유지)
+
+---
 [2026-11-28 00:40:00]
 MODEL: z-ai/glm-5.3-flash
 MCP: shell(별도 venv 설치·스파이크 실행), write(스파이크 스크립트·결과 문서·계획 문서), subagent/oracle(사용 없음 — 스파이크는 직접 수행)
