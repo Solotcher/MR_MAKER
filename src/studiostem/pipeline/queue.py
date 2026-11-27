@@ -255,6 +255,12 @@ class BatchQueue(QObject):
 
     # ── 워커 스레드에서만 호출 ────────────────────────────────────────────────
     def _run_pending(self) -> None:
+        try:
+            self._run_pending_jobs()
+        except RuntimeError:
+            pass  # 창/큐가 닫힌 뒤 남은 워커의 emit — 조용히 포기(정리 경합)
+
+    def _run_pending_jobs(self) -> None:
         device = self._device or (detect_devices() or [Device("cpu", -1, "CPU")])[0]
         while True:
             pending = [j for j in list(self._jobs) if j.status == JobStatus.QUEUED]
