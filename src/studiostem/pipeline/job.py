@@ -30,6 +30,7 @@ class Job:
     output_dir: Path
     formats: tuple[str, ...]   # "wav"|"mp3"|"flac" 조합(FR-05-2)
     normalize: bool = True
+    vocal_ratio: float = 0.0  # 백보컬 잔류 비율(0~1) — 제외된 보컬을 비율만큼 가산
     transcribe_formats: tuple[str, ...] = ()  # 분리 후 전사 단계 실행 여부("midi"|"musicxml")
     quantize: str = "none"                    # 전사 양자화(FR-04-2): none|8th|16th
     status: JobStatus = JobStatus.QUEUED

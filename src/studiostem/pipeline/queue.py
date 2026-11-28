@@ -88,8 +88,10 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
             return
         outputs: list[Path] = []
         base = build_output_name(job.source, None)
+        ratio = job.vocal_ratio
+        mr_base = f"{base}_v{round(ratio * 100)}" if ratio > 0 else base
         for fmt in job.formats:
-            outputs.append(encode(mr, job.output_dir / f"{base}.{fmt}"))
+            outputs.append(encode(mr, job.output_dir / f"{mr_base}.{fmt}"))
         if job.mode == "6stem":
             # FR-05-2 개별 스템 내보내기: {원본파일명}_{트랙명}.wav
             for name, sbuf in stems.items():
@@ -104,9 +106,9 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
 
 
 def synthesize_mr_with(stems: dict[str, AudioBuffer], job: Job) -> AudioBuffer:
-    """Job 옵션(exclude, normalize)으로 MR을 합성한다(의존성 명시용 래퍼)."""
+    """Job 옵션(exclude, normalize, vocal_ratio)으로 MR을 합성한다."""
     from studiostem.separation.mixer import synthesize_mr
-    return synthesize_mr(stems, job.exclude, job.normalize)
+    return synthesize_mr(stems, job.exclude, job.normalize, job.vocal_ratio)
 
 
 def _default_transcribe() -> Callable:

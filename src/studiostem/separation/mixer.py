@@ -9,12 +9,12 @@ PEAK_TARGET_DBFS = -1.0
 
 
 def synthesize_mr(stems: dict[str, AudioBuffer], exclude: set[str],
-                  normalize: bool = True) -> AudioBuffer:
+                  normalize: bool = True, vocal_ratio: float = 0.0) -> AudioBuffer:
     """exclude에 없는 스템을 표본 합으로 믹싱한다.
 
     2stem 모드에서 exclude={"vocals"}면 instrumental 스템과 동일 결과가 된다.
-    normalize=True: 피크를 PEAK_TARGET_DBFS(-1.0 dBFS)로 스케일. 전체가 무음이면
-    스케일하지 않고 그대로 둔다(0 나눗셈 회피 — 무결성 검사가 무음으로 잡는다).
+    vocal_ratio(0~1): 제외된 보컬을 비율만큼 가산한다(백보컬 잔류). 보컬이
+    exclude에 없으면 무시(이미 100%). normalize=True: 피크를 -1.0 dBFS로 스케일.
     """
     keys = [k for k in stems if k not in exclude]
     if not keys:
@@ -29,6 +29,11 @@ def synthesize_mr(stems: dict[str, AudioBuffer], exclude: set[str],
         if a.shape[1] < n:  # 짧은 스템은 0 패딩 후 합산
             a = np.pad(a, ((0, 0), (0, n - a.shape[1])))
         mix += a
+    if vocal_ratio and "vocals" in exclude and "vocals" in stems:
+        v = stems["vocals"].samples
+        if v.shape[1] < n:
+            v = np.pad(v, ((0, 0), (0, n - v.shape[1])))
+        mix += v * float(vocal_ratio)
     if normalize:
         peak = float(np.abs(mix).max())
         if peak > 0:

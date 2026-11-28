@@ -53,3 +53,34 @@ def test_mr_normalize_peak_to_minus_1dbfs() -> None:
     peak = float(np.abs(mr.samples).max())
     peak_dbfs = 20.0 * np.log10(peak)
     assert abs(peak_dbfs - (-1.0)) < 0.01
+
+# ── 보컬 잔류 비율 (2026-11-28-vocal-ratio Task 1) ────────────────────────────
+
+def _two_stems() -> dict:
+    return {"vocals": _stem(0.1), "instrumental": _stem(0.2)}
+
+
+def test_mr_ratio_zero_is_current() -> None:
+    mr = synthesize_mr(_two_stems(), {"vocals"}, normalize=False, vocal_ratio=0.0)
+    assert np.array_equal(mr.samples, _stem(0.2).samples)
+
+
+def test_mr_ratio_blend() -> None:
+    mr = synthesize_mr(_two_stems(), {"vocals"}, normalize=False, vocal_ratio=0.5)
+    assert np.allclose(mr.samples, _stem(0.2 + 0.05).samples)
+
+
+def test_mr_ratio_full_is_full_mix() -> None:
+    mr = synthesize_mr(_two_stems(), {"vocals"}, normalize=False, vocal_ratio=1.0)
+    assert np.allclose(mr.samples, _stem(0.3).samples)
+
+
+def test_mr_ratio_ignored_when_vocals_included() -> None:
+    mr = synthesize_mr(_two_stems(), set(), normalize=False, vocal_ratio=0.5)
+    assert np.allclose(mr.samples, _stem(0.3).samples), "포함 보컬은 100% 그대로"
+
+
+def test_mr_ratio_without_vocals_key_no_crash() -> None:
+    only = {"instrumental": _stem(0.2)}
+    mr = synthesize_mr(only, {"vocals"}, normalize=False, vocal_ratio=0.3)
+    assert np.array_equal(mr.samples, only["instrumental"].samples)

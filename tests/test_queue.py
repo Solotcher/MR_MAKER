@@ -239,3 +239,19 @@ def test_old_jobs_release_stems(tmp_path: Path, qtbot) -> None:
                     timeout=10000)
     assert q.jobs[0].stems is None, "구작업 스템 해제"
     assert q.jobs[1].stems is not None, "최근 작업 스템 유지([MIDI 추출] 대상)"
+
+# ── 보컬 잔류 비율: 파일명 접미 (Task 1) ──────────────────────────────────────
+
+def test_job_vocal_ratio_names_output(tmp_path: Path) -> None:
+    job = _job(tmp_path)
+    job.vocal_ratio = 0.2
+    process_job(job, CPU, cancel=lambda: False,
+                infer=lambda buf, mode, device: _good_stems(buf.samples.shape[1]))
+    assert "song_MR_v20.wav" in [p.name for p in job.outputs]
+
+
+def test_job_default_ratio_keeps_name(tmp_path: Path) -> None:
+    job = _job(tmp_path)
+    process_job(job, CPU, cancel=lambda: False,
+                infer=lambda buf, mode, device: _good_stems(buf.samples.shape[1]))
+    assert "song_MR.wav" in [p.name for p in job.outputs]
