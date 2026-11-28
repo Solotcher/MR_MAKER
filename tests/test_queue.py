@@ -307,3 +307,32 @@ def test_worker_survives_removal_of_pending_job(tmp_path: Path, qtbot) -> None:
     qtbot.waitUntil(lambda: len(q.jobs) == 1 and
                     q.jobs[0].status == JobStatus.DONE, timeout=10000)
     assert q.jobs[0].source.stem == "first", "남은 작업은 끝까지 처리"
+
+# ── 제거 리뷰 수정 (C-1 범위 가드, I-1 clear 스템 보존) ────────────────────────
+
+def test_remove_invalid_row_is_noop(tmp_path: Path) -> None:
+    """무선택 Delete(row=-1)로 최신 작업이 삭제되면 안 된다(리뷰 C-1)."""
+    q = BatchQueue(device=CPU)
+    q.add(_job(tmp_path, "only"))
+    q.remove(-1)
+    q.remove(5)
+    assert len(q.jobs) == 1, "범위 밖 제거는 무시"
+
+
+def test_clear_keeps_running_stems(tmp_path: Path) -> None:
+    """clear 후 유지되는 RUNNING 작업의 스템은 보존된다(리뷰 I-1 — 전사 전환 방지)."""
+    q = BatchQueue(device=CPU)
+    q.add(_job(tmp_path, "run"))
+    job = q.jobs[0]
+    job.status = JobStatus.RUNNING
+    job.stems = _good_stems()
+    job.transcribe_formats = ("midi",)
+    q.clear()
+    assert q.jobs == [job]
+    assert job.stems is not None, "유지 작업의 스템 보존 — 전사 DONE 유지"
+
+
+def test_row_of_unknown_job_is_minus_one(tmp_path: Path) -> None:
+    """목록에 없는 작업 행 조회는 -1(emit 억제 계약 — 리뷰 I-2 가드 핀)."""
+    q = BatchQueue(device=CPU)
+    assert q._row_of(_job(tmp_path, "x")) == -1

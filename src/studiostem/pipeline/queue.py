@@ -248,6 +248,8 @@ class BatchQueue(QObject):
 
     def remove(self, row: int) -> None:
         """대기열에서 작업을 제거한다. RUNNING은 거부(먼저 취소 필요)."""
+        if not (0 <= row < len(self._jobs)):
+            return  # 무선택 Delete(-1) 등 — 최신 작업 오삭제 방지
         job = self._jobs[row]
         if job.status == JobStatus.RUNNING:
             return  # 조용히 무시 — UI도 RUNNING 행은 비활성화한다
@@ -259,7 +261,8 @@ class BatchQueue(QObject):
         """RUNNING을 남기고 전부 제거한다(대기열 비우기)."""
         keep = [j for j in self._jobs if j.status == JobStatus.RUNNING]
         for j in self._jobs:
-            j.stems = None
+            if j.status != JobStatus.RUNNING:
+                j.stems = None  # 유지되는 RUNNING의 스템은 건드리지 않는다
         self._jobs = keep
         self.jobs_reset.emit()
 
@@ -321,7 +324,9 @@ class BatchQueue(QObject):
                     for other in self._jobs:
                         if other is not job and other.stems is not None:
                             other.stems = None
-                            self.job_updated.emit(self._jobs.index(other))
+                            other_row = self._row_of(other)
+                            if other_row >= 0:
+                                self.job_updated.emit(other_row)
                 for msg in job.notices:
                     self.notice.emit(msg)  # FR-01-3 폴백 토스트
                 if job.reprocessed and job.status == JobStatus.DONE:

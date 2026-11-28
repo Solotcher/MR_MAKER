@@ -305,3 +305,12 @@ TYPE: exe 재빌드 + 스모크 (백보컬·영상·UI 포함 최신 패키지)
 TARGET: dist/Studiostem/
 DESCRIPTION: 백보컬 비율 포함 최신 소스로 재빌드. 스모크 2건 모두 exit 0 — mp4 입력 6-stem(영상→분리→전사→통합 MIDI+MusicXML)과 실곡 mp3 2-stem(MR+전사)으로 프로즌 경로 전수 확인.
 RESULT: 성공 (dist 최신화, 스모크 EXIT6=0 EXIT2=0)
+
+---
+[2026-11-28 20:30:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(구현), shell(pytest·offscreen 포커스 디버그), subagent/oracle(최종 리뷰 실행 중), git
+TYPE: 대기열 제거 기능 (Task 1~2)
+TARGET: pipeline/queue.py, ui/queue_panel.py, tests 2종
+DESCRIPTION: BatchQueue.remove/clear 추가(RUNNING 거부·스템 메모리 즉시 해제·jobs_reset 발신), 워커 안전 가드(스냅샷 재확인+_row_of 안전 행 조회 — 제거로 인한 ValueError로 패스 중단 방지). UI: 우클릭 메뉴 '대기열에서 제거'(RUNNING 비활성)+'대기열 비우기', Delete 키(WidgetWithChildrenShortcut). offscreen 테스트에서 포커스 미성립 문제를 activateWindow+setFocus로 해결(디버그 스니펫으로 원인 실측).
+RESULT: 성공 (커밋 19b3961·c3f14ad, 테스트 129/129)
