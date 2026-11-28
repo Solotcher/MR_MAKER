@@ -314,3 +314,12 @@ TYPE: 대기열 제거 기능 (Task 1~2)
 TARGET: pipeline/queue.py, ui/queue_panel.py, tests 2종
 DESCRIPTION: BatchQueue.remove/clear 추가(RUNNING 거부·스템 메모리 즉시 해제·jobs_reset 발신), 워커 안전 가드(스냅샷 재확인+_row_of 안전 행 조회 — 제거로 인한 ValueError로 패스 중단 방지). UI: 우클릭 메뉴 '대기열에서 제거'(RUNNING 비활성)+'대기열 비우기', Delete 키(WidgetWithChildrenShortcut). offscreen 테스트에서 포커스 미성립 문제를 activateWindow+setFocus로 해결(디버그 스니펫으로 원인 실측).
 RESULT: 성공 (커밋 19b3961·c3f14ad, 테스트 129/129)
+
+---
+[2026-11-28 21:00:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(수정), shell(pytest), subagent/oracle(대기열 제거 최종 리뷰), git
+TYPE: 대기열 제거 최종 리뷰 반영
+TARGET: pipeline/queue.py, tests/test_queue.py
+DESCRIPTION: oracle 리뷰 3건 수정 — C-1: remove 범위 가드(무선택 Delete(-1)로 최신 작업 오삭제 방지). I-1: clear가 유지 RUNNING 작업의 스템까지 절단해 전사가 DONE→FAILED로 뒤집히던 것을 제거 대상만 절단하도록 수정. I-2: 메모리 캡 루프의 무가드 .index를 _row_of 안전 조회로 교체(clear의 리스트 교체와 경합 시 워커 사망 방지). Minor TOCTOU는 기록만(확률 극저).
+RESULT: 성공 (테스트 132/132)
