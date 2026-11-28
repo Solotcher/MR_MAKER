@@ -223,7 +223,8 @@ class MainWindow(QMainWindow):
             if p.suffix.lower() not in SUPPORTED_EXTS:
                 continue
             job = Job(source=p, mode=mode, exclude=set(exclude),
-                      output_dir=out_dir, formats=formats)
+                      output_dir=out_dir, formats=formats,
+                      vocal_ratio=self.workspace.vocal_ratio())
             try:
                 job.info = self.queue_panel.describe(p)  # FR-02-2 메타데이터 표시
             except Exception:  # noqa: BLE001 — 메타데이터 실패가 등록을 막지 않게

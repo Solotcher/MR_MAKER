@@ -261,3 +261,28 @@ def test_queue_list_wraps_long_rows(qtbot) -> None:
     assert panel._list.wordWrap(), "행 줄바꿈 — 가로 스크롤로 진행률이 잘리지 않게"
     assert panel._list.horizontalScrollBarPolicy() == \
         Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+
+# ── 보컬 잔류 비율 슬라이더 (2026-11-28-vocal-ratio Task 2) ───────────────────
+
+def test_workspace_vocal_ratio_sync(qtbot) -> None:
+    ws = Workspace()
+    qtbot.addWidget(ws)
+    assert ws.vocal_ratio() == 0.0, "기본 0%(현행 동작)"
+    ws._ratio_sliders[0].setValue(20)
+    assert ws.vocal_ratio() == pytest.approx(0.2)
+    assert ws._ratio_sliders[1].value() == 20, "두 탭 단일 소스 동기화"
+
+
+def test_job_carries_vocal_ratio_from_ui(qtbot, tmp_path: Path) -> None:
+    import wave as _wave
+    src = tmp_path / "in.wav"
+    with _wave.open(str(src), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(44100)
+        wf.writeframes(b"\x00\x00" * 44100)
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    win.workspace._ratio_sliders[0].setValue(30)
+    win.add_files([src])
+    assert win.queue.jobs[0].vocal_ratio == pytest.approx(0.3)
