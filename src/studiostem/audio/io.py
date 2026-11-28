@@ -117,3 +117,19 @@ def encode(buf: AudioBuffer, path: Path, mp3_kbps: int = 320) -> Path:
     if r.returncode != 0:
         raise RuntimeError(f"인코딩 실패: {path.name}\n{r.stderr[-300:].decode('utf-8', 'replace')}")
     return path
+
+
+def extract_audio(video: Path, out: Path, mp3_kbps: int = 320) -> Path:
+    """영상 파일에서 오디오 트랙만 mp3로 저장한다(설계 B). out은 전체 경로."""
+    video, out = Path(video), Path(out)
+    if video.suffix.lower() not in VIDEO_EXTS:
+        raise ValueError(f"영상 파일이 아닙니다: {video.name}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-i", str(video), "-vn",
+                        "-c:a", "libmp3lame", "-b:a", f"{mp3_kbps}k", str(out)],
+                       capture_output=True)
+    if r.returncode != 0:
+        raise RuntimeError(
+            f"음원 추출 실패: {video.name}\n{r.stderr[-300:].decode('utf-8', 'replace')}")
+    return out

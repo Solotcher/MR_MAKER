@@ -181,3 +181,30 @@ def test_video_exts_member() -> None:
     from studiostem.audio.io import SUPPORTED_EXTS, VIDEO_EXTS
     assert {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"} <= SUPPORTED_EXTS
     assert ".mp3" in SUPPORTED_EXTS and ".mp4" in VIDEO_EXTS
+
+# ── 영상 → mp3 추출 (Task 2: extract_audio) ───────────────────────────────────
+
+def test_extract_audio_to_mp3(tmp_path: Path) -> None:
+    from studiostem.audio.io import extract_audio
+    mp4 = tmp_path / "clip.mp4"
+    _make_mp4(mp4)
+    out = extract_audio(mp4, tmp_path / "clip.mp3")
+    assert out.exists() and out.suffix == ".mp3"
+    buf = decode(out)
+    assert abs(buf.samples.shape[1] / 44100 - 1.0) < 0.3
+
+
+def test_extract_audio_overwrites_existing(tmp_path: Path) -> None:
+    from studiostem.audio.io import extract_audio
+    mp4 = tmp_path / "c.mp4"
+    _make_mp4(mp4)
+    out = tmp_path / "c.mp3"
+    out.write_bytes(b"old")
+    extract_audio(mp4, out)
+    assert out.stat().st_size > 1000, "-y 덮어쓰기"
+
+
+def test_extract_audio_rejects_non_video(tmp_path: Path) -> None:
+    from studiostem.audio.io import extract_audio
+    with pytest.raises(ValueError, match="영상"):
+        extract_audio(tmp_path / "a.mp3", tmp_path / "a_out.mp3")
