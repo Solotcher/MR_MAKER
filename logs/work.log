@@ -269,3 +269,12 @@ TYPE: 언슬롭 UI 개선 7항목 적용 (사용자 승인)
 TARGET: ui/theme.py(신설), app.py, ui/main_window.py, ui/export_bar.py, ui/queue_panel.py, ui/workspace.py, tests/test_ui_theme.py(신설)
 DESCRIPTION: 승인된 언슬롭 방향(스튜디오 랙 그래파이트+앰버 액센트)으로 앱 QSS 테마 신설(4px 리듬·헤어라인 경계·radius 8/12). 헤더 장치 배지 이모지를 색상 상태 도트로 교체. 내보내기 바를 경로 그룹/액션 그룹으로 분리하고 '변환 시작'을 유일한 primary로 강조. 큐 행에 단색 진행 바 delegate 추가. 빈 큐 중앙 안내 문구(리사이즈 대응). 탭명 '트랙별 MIDI·악보 추출'→'MIDI 추출'. 부수로 큐→안내 연결을 바운드 메서드로 전환(수신자 없는 람다의 소멸 후 호출 재발 차단). offscreen 실측 스크린샷으로 시각 확인 완료.
 RESULT: 성공 (테스트 108/108 2회)
+
+---
+[2026-11-28 13:30:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(구현), shell(pytest·PyInstaller·exe 스모크), git
+TYPE: 보류 minor 3건 + 스템 메모리 상한 + exe 재빌드/스모크
+TARGET: ui/main_window.py, pipeline/queue.py, ui/queue_panel.py, tests 3종, dist/
+DESCRIPTION: ① 음원 추출 실패 시 상태바에 파일명·사유 표시 ② 완료 작업 스템을 최근 1개만 유지(곡당 수백 MB 메모리 상한, [MIDI 추출] UX 유지) ③ 파일 대화상자 필터 라벨 '오디오'→'미디어' ④ 무음영상 extract_audio 회귀 테스트. 이후 exe 재빌드하고 mp4 입력 6-stem 스모크로 VIDEO_EXTS 프로즌 경로까지 검증(exit 0, 스템별 .mid+통합 MIDI+MusicXML).
+RESULT: 성공 (커밋 b774421·후속, 테스트 112/112, exe 스모크 exit 0)
