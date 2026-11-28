@@ -251,3 +251,12 @@ TYPE: 영상 기능 리뷰 반영 + 변환 진행률 표시 수정
 TARGET: ui/main_window.py, ui/export_bar.py, separation/engine.py, tests 2종
 DESCRIPTION: oracle 최종 리뷰(98/98 재확인, 무음영상 extract 실증) 반영 — Important 1건 수정: 음원 추출을 QRunnable 백그라운드로 전환(실행 중 버튼 비활성·완료 시그널 복구, GUI 블로킹 제거). 사용자 제보 '변환 프로그레스 안 나옴' 근본 원인 수정: demucs_onnx가 시작/종료만 보고(progress=False)하던 것을 verbose 청크 완료 줄 파싱으로 중간 진행률 보고. Minor 3건(실패 원인 상세, 무음영상 extract 테스트, 필터 라벨)은 보류로 리저 기록.
 RESULT: 성공 (커밋 3건, 테스트 101/101)
+
+---
+[2026-11-28 12:00:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(수정), shell(pytest·offscreen UI 프로브 캡처), unslop/computer-use 스킬, git
+TYPE: UI 진행률 표시 근본 수정 + 언슬롭 감사(실측)
+TARGET: separation/engine.py, ui/queue_panel.py, tests 2종, .tmp/ui_probe(스크린샷)
+DESCRIPTION: '변환 프로그레스 안 나옴'의 2중 원인을 모두 수정 — ① demucs_onnx가 시작/종료만 보고(중간 진행 부재) → verbose 청크 완료 줄 파싱으로 중간 진행률 보고(60초 실측 궤적에 0.08 등 중간값 확인) ② 작업 행이 패널 폭을 넘어 가로 스크롤로 %가 화면 밖 — 행 줄바꿈+가로 스크롤 제거(캡처로 확인). offscreen 실측 스크린샷 4장으로 언슬롭 감사 수행, 개선사항 보고용으로 정리.
+RESULT: 성공 (커밋 2건, 테스트 102/102)
