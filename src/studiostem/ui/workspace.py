@@ -52,7 +52,7 @@ class Workspace(QTabWidget):
         extract_btn.clicked.connect(self.midi_extract_clicked.emit)
         p2_lay.addWidget(extract_btn)
         p2_lay.addStretch(1)
-        self.addTab(p2, "트랙별 MIDI·악보 추출")
+        self.addTab(p2, "MIDI 추출")
 
     def current_mode(self) -> str:
         return MODE_6STEM if self.currentIndex() == 1 else MODE_2STEM

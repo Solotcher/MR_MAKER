@@ -15,7 +15,14 @@ from studiostem.ui.export_bar import ExportBar
 from studiostem.ui.queue_panel import QueuePanel
 from studiostem.ui.workspace import Workspace
 
-_BADGE_DOT = {"dml": "🟢", "cuda": "🟡", "cpu": "⚪"}
+# 장치 상태 도트(이모지 대신 기하 도형 + 액센트 색): dml=녹색, cuda=앰버, cpu=회색
+_BADGE_DOT = {"dml": "#34d17b", "cuda": "#e6a23c", "cpu": "#9aa0a6"}
+
+
+def _badge_html(backend: str, label: str) -> str:
+    color = _BADGE_DOT.get(backend, "#9aa0a6")
+    return (f'<span style="color:{color};">●</span> '
+            f'<span style="color:#9aa0a6;">{label}</span>')
 
 
 class SettingsDialog(QDialog):
@@ -88,8 +95,8 @@ class MainWindow(QMainWindow):
         header = QWidget()
         h = QHBoxLayout(header)
         h.addWidget(QLabel("<b>StudioStem AI</b>"))
-        self.device_badge = QLabel(
-            f"{_BADGE_DOT.get(self.selected_device.backend, '⚪')} {self.selected_device.label}")
+        self.device_badge = QLabel(_badge_html(self.selected_device.backend,
+                                               self.selected_device.label))
         h.addWidget(self.device_badge)
         h.addStretch(1)
         settings_btn = QPushButton("환경설정")
@@ -228,8 +235,8 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             self.selected_device = dlg.chosen_device()
             self.queue.set_device(self.selected_device)
-            self.device_badge.setText(
-                f"{_BADGE_DOT.get(self.selected_device.backend, '⚪')} {self.selected_device.label}")
+            self.device_badge.setText(_badge_html(self.selected_device.backend,
+                                                  self.selected_device.label))
 
     def _open_output_folder(self) -> None:
         import os

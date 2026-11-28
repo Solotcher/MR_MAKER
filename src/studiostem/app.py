@@ -41,7 +41,9 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication
 
     from studiostem.ui.main_window import MainWindow
+    from studiostem.ui.theme import apply_theme
     app = QApplication(sys.argv)
+    apply_theme(app)
     win = MainWindow()
     win.show()
     return app.exec()

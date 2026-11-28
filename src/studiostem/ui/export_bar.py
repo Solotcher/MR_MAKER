@@ -30,23 +30,31 @@ class ExportBar(QWidget):
         lay.addLayout(fmt_row)
 
         path_row = QHBoxLayout()
+        path_row.setSpacing(12)
         self._dir_label = QLabel(str(self._dir))
+        self._dir_label.setObjectName("dirLabel")
         pick = QPushButton("저장 경로…")
         pick.clicked.connect(self._pick_dir)
-        start = QPushButton("변환 시작")
-        start.clicked.connect(self.start_clicked.emit)
         open_folder = QPushButton("결과 폴더 열기")
         open_folder.clicked.connect(self.open_folder_clicked.emit)
-        extract_btn = QPushButton("영상 음원 추출")
-        extract_btn.clicked.connect(self.extract_audio_clicked.emit)
         path_row.addWidget(QLabel("저장 위치:"))
         path_row.addWidget(self._dir_label, 1)
         path_row.addWidget(pick)
-        path_row.addWidget(start)
         path_row.addWidget(open_folder)
-        path_row.addWidget(extract_btn)
+        lay.addLayout(path_row)  # 경로 그룹 — 액션 그룹과 분리
+
+        action_row = QHBoxLayout()
+        action_row.setSpacing(12)
+        start = QPushButton("변환 시작")
+        start.setObjectName("primary")  # 주 액션 단 하나
+        start.clicked.connect(self.start_clicked.emit)
+        extract_btn = QPushButton("영상 음원 추출")
+        extract_btn.clicked.connect(self.extract_audio_clicked.emit)
+        action_row.addStretch(1)
+        action_row.addWidget(start)
+        action_row.addWidget(extract_btn)
+        lay.addLayout(action_row)
         self._extract_btn = extract_btn
-        lay.addLayout(path_row)
 
     def options(self) -> tuple[str, ...]:
         """체크된 출력 포맷 순서대로 반환(FR-05-2)."""

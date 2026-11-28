@@ -3,12 +3,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QListView, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QRectF, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListView,
+                               QPushButton, QStyledItemDelegate, QVBoxLayout,
+                               QWidget)
 
 from studiostem.audio.io import SUPPORTED_EXTS, metadata
 from studiostem.pipeline.job import Job, JobStatus
 from studiostem.pipeline.queue import BatchQueue
+
+_ACCENT = "#e6a23c"
 
 _STATUS_KO = {
     JobStatus.QUEUED: "대기",
@@ -46,6 +51,35 @@ class QueueModel(QAbstractListModel):
         return f"{job.source.name}{info} · {_STATUS_KO[job.status]}{meta}{err}"
 
 
+class ProgressDelegate(QStyledItemDelegate):
+    """처리 중 행의 하단에 단색 진행 바를 그린다(시그니처 모먼트)."""
+
+    def paint(self, painter, option, index) -> None:
+        super().paint(painter, option, index)
+        job = index.data(Qt.ItemDataRole.DisplayRole)
+        if job is None:
+            return
+        row_text = job
+        if "처리 중" not in row_text:
+            return
+        # QueueModel.data는 "파일명 … 처리 중 NN% …" — NN%를 다시 읽는다
+        import re
+
+        m = re.search(r"(\d+)%", row_text)
+        if not m:
+            return
+        rect: QRectF = option.rect
+        bar = rect.adjusted(8, rect.height() - 6, -8, -2)
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#3a3f46"))
+        painter.drawRoundedRect(bar, 2, 2)
+        painter.setBrush(QColor(_ACCENT))
+        w = max(bar.width() * int(m[1]) / 100.0, 2)
+        painter.drawRoundedRect(bar.adjusted(0, 0, w - bar.width(), 0), 2, 2)
+        painter.restore()
+
+
 class QueuePanel(QWidget):
     files_added = Signal(list)  # list[Path]
 
@@ -57,18 +91,40 @@ class QueuePanel(QWidget):
         lay.addWidget(QLabel("파일을 여기에 끌어다 놓기"))
         self._list = QListView()
         self._list.setModel(QueueModel(queue, self))
+        self._list.setItemDelegate(ProgressDelegate(self._list))
         self._list.setWordWrap(True)  # 파일명+메타+진행률이 길어도 화면 안에 보인다
         self._list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._list.customContextMenuRequested.connect(self._context_menu)
+        self._empty_hint = QLabel("음원·영상 파일을 여기에 끌어다 놓으세요", self._list)
+        self._empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._empty_hint.setProperty("role", "muted")
+        self._empty_hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self._list, 1)
+        queue.jobs_reset.connect(self._update_empty)
+        queue.job_updated.connect(self._touch_empty)  # 바운드 메서드 — 소멸 시 자동 해제
+        self._update_empty()
         btn_row = QHBoxLayout()
         add_btn = QPushButton("파일 추가")
         add_btn.clicked.connect(self._pick_files)
         btn_row.addWidget(add_btn)
         btn_row.addStretch(1)
         lay.addLayout(btn_row)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._update_empty()
+
+    def _touch_empty(self, _row: int) -> None:
+        self._update_empty()
+
+    def _update_empty(self) -> None:
+        """빈 큐일 때만 안내 문구를 목록 중앙에 표시한다."""
+        visible = not self._queue.jobs
+        self._empty_hint.setVisible(visible)
+        if visible:
+            self._empty_hint.setGeometry(self._list.rect())
 
     def _context_menu(self, pos) -> None:
         """대기열 항목 우클릭: 취소/재시도/우선순위 (FR-02-3)."""
