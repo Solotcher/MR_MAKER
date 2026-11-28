@@ -72,6 +72,7 @@ class SettingsDialog(QDialog):
 
 
 class MainWindow(QMainWindow):
+    extract_done = Signal(int, int)  # (성공, 실패) — 백그라운드 추출 완료 통지
     def __init__(self, device: Device | None = None,
                  infer: SeparationFn | None = None,
                  transcribe_engine: Callable | None = None) -> None:
@@ -131,6 +132,7 @@ class MainWindow(QMainWindow):
         self.export_bar.start_clicked.connect(self.queue.start)
         self.export_bar.open_folder_clicked.connect(self._open_output_folder)
         self.export_bar.extract_audio_clicked.connect(self._extract_audio)
+        self.extract_done.connect(self._on_extract_done)
 
         central = QWidget()
         v = QVBoxLayout(central)
@@ -234,10 +236,13 @@ class MainWindow(QMainWindow):
         os.startfile(self.export_bar.output_dir())  # noqa: S606 — Windows 탐색기 열기
 
     def _extract_audio(self) -> None:
-        """영상 파일에서 오디오 트랙만 mp3로 저장한다(설계 B). 큐를 거치지 않는다."""
-        from PySide6.QtWidgets import QFileDialog
+        """영상 파일에서 오디오 트랙만 mp3로 저장한다(설계 B).
 
-        from studiostem.audio.io import extract_audio
+        긴 영상(장편 YouTube 리립)을 감안해 백그라운드 스레드에서 실행한다 —
+        GUI 블로킹은 응답 없음 상태를 만들므로 금지.
+        """
+        from PySide6.QtCore import QRunnable, QThreadPool
+        from PySide6.QtWidgets import QFileDialog
 
         vids, _ = QFileDialog.getOpenFileNames(
             self, "영상 음원 추출", "",
@@ -245,13 +250,29 @@ class MainWindow(QMainWindow):
         if not vids:
             return
         out_dir = self.export_bar.output_dir()
-        ok = fail = 0
-        for v in vids:
-            try:
-                extract_audio(Path(v), out_dir / f"{Path(v).stem}.mp3")
-                ok += 1
-            except Exception:  # noqa: BLE001 — 개별 실패는 나머지 추출을 막지 않는다
-                fail += 1
+        self.export_bar.set_extract_enabled(False)
+        self.statusBar().showMessage(f"음원 추출 중… {len(vids)}개", 8000)
+        win = self
+
+        class _Runner(QRunnable):
+            def run(self) -> None:
+                ok = fail = 0
+                from studiostem.audio.io import extract_audio
+                for v in vids:
+                    try:
+                        extract_audio(Path(v), out_dir / f"{Path(v).stem}.mp3")
+                        ok += 1
+                    except Exception:  # noqa: BLE001 — 개별 실패는 나머지를 막지 않는다
+                        fail += 1
+                try:
+                    win.extract_done.emit(ok, fail)
+                except RuntimeError:
+                    pass  # 창이 먼저 닫힌 경우 — 통지를 조용히 포기
+
+        QThreadPool.globalInstance().start(_Runner())
+
+    def _on_extract_done(self, ok: int, fail: int) -> None:
+        self.export_bar.set_extract_enabled(True)
         self.statusBar().showMessage(f"음원 추출 완료 {ok}건 / 실패 {fail}건", 8000)
 
     def run_transcription(self) -> None:

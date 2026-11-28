@@ -64,6 +64,10 @@ class ExportBar(QWidget):
         self._dir = Path(path)
         self._dir_label.setText(str(self._dir))
 
+    def set_extract_enabled(self, enabled: bool) -> None:
+        """추출 실행 중 중복 클릭을 막는다(긴 영상일수록 필수)."""
+        self._extract_btn.setEnabled(enabled)
+
     def _pick_dir(self) -> None:
         d = QFileDialog.getExistingDirectory(self, "저장 경로", str(self._dir))
         if d:

@@ -1,6 +1,7 @@
-"""영상 입력/음원 추출 UI 계약 테스트 (2026-11-28-video-audio-extract Task 3)."""
+"""영상 입력/음원 추출 UI 계약 테스트 (2026-11-28-video-audio-extract Task 3 + 최종 리뷰 수정)."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog
@@ -32,8 +33,38 @@ def test_extract_audio_from_dialog(qtbot, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(QFileDialog, "getOpenFileNames",
                         staticmethod(lambda *a, **k: ([str(mp4)], "")))
     win._extract_audio()
+    # 백그라운드 실행 — 완료 메시지("완료")로 완료 판정 (GUI 블로킹 금지)
+    qtbot.waitUntil(lambda: "완료" in win.statusBar().currentMessage(), timeout=10000)
     assert (tmp_path / "out" / "clip.mp3").exists()
     assert "음원 추출" in win.statusBar().currentMessage()
+    assert win.export_bar._extract_btn.isEnabled(), "완료 후 버튼 복구"
+
+
+def test_extract_button_disabled_while_running(qtbot, tmp_path: Path, monkeypatch) -> None:
+    mp4 = tmp_path / "clip.mp4"
+    _make_mp4(mp4)
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    win.export_bar.set_output_dir(tmp_path / "out")
+    release = threading.Event()
+    calls: list[Path] = []
+    import studiostem.audio.io as audio_io
+    real_extract = audio_io.extract_audio  # 몽키패치 전에 캡처(재귀 방지)
+
+    def slow_extract(video, out, mp3_kbps=320):
+        calls.append(Path(video))
+        release.wait(5)
+        return real_extract(video, out, mp3_kbps)
+
+    monkeypatch.setattr("studiostem.audio.io.extract_audio", slow_extract)
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames",
+                        staticmethod(lambda *a, **k: ([str(mp4)], "")))
+    win._extract_audio()
+    qtbot.waitUntil(lambda: bool(calls), timeout=5000), "워커 시작"
+    assert not win.export_bar._extract_btn.isEnabled(), "실행 중 버튼 비활성(GUI 블로킹 방지)"
+    release.set()
+    qtbot.waitUntil(lambda: win.export_bar._extract_btn.isEnabled(), timeout=5000)
+    assert (tmp_path / "out" / "clip.mp3").exists()
 
 
 def test_extract_audio_failure_notice(qtbot, tmp_path: Path, monkeypatch) -> None:
@@ -45,6 +76,7 @@ def test_extract_audio_failure_notice(qtbot, tmp_path: Path, monkeypatch) -> Non
     monkeypatch.setattr(QFileDialog, "getOpenFileNames",
                         staticmethod(lambda *a, **k: ([str(fake)], "")))
     win._extract_audio()
+    qtbot.waitUntil(lambda: "완료" in win.statusBar().currentMessage(), timeout=10000)
     assert "실패" in win.statusBar().currentMessage() or "0건" in win.statusBar().currentMessage()
 
 
