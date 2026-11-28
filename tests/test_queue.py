@@ -255,3 +255,55 @@ def test_job_default_ratio_keeps_name(tmp_path: Path) -> None:
     process_job(job, CPU, cancel=lambda: False,
                 infer=lambda buf, mode, device: _good_stems(buf.samples.shape[1]))
     assert "song_MR.wav" in [p.name for p in job.outputs]
+
+# ── 대기열 제거 (2026-11-28-queue-remove Task 1) ──────────────────────────────
+
+def test_remove_queued_job(tmp_path: Path, qtbot) -> None:
+    q = BatchQueue(device=CPU)
+    q.add(_job(tmp_path, "a"))
+    q.add(_job(tmp_path, "b"))
+    resets = []
+    q.jobs_reset.connect(lambda: resets.append(1))
+    q.remove(0)
+    assert [j.source.stem for j in q.jobs] == ["b"]
+    assert resets, "jobs_reset 발신(빈 상태 안내 갱신 포함)"
+
+
+def test_remove_releases_stems_and_refuses_running(tmp_path: Path) -> None:
+    q = BatchQueue(device=CPU)
+    q.add(_job(tmp_path, "a"))
+    q.jobs[0].stems = _good_stems()
+    q.jobs[0].status = JobStatus.RUNNING
+    q.remove(0)
+    assert len(q.jobs) == 1, "RUNNING은 제거 거부"
+    q.jobs[0].status = JobStatus.DONE
+    q.remove(0)
+    assert q.jobs == [] and q.jobs[0:0] == []
+
+
+def test_clear_removes_all_but_running(tmp_path: Path) -> None:
+    q = BatchQueue(device=CPU)
+    for n in ("a", "b", "c"):
+        q.add(_job(tmp_path, n))
+    q.jobs[1].status = JobStatus.RUNNING
+    q.clear()
+    assert [j.source.stem for j in q.jobs] == ["b"], "RUNNING만 남음"
+
+
+def test_worker_survives_removal_of_pending_job(tmp_path: Path, qtbot) -> None:
+    """처리 중 다른 대기 행이 제거돼도 워커는 남은 작업을 끝까지 처리한다."""
+    q = BatchQueue(device=CPU)
+
+    def fake(buf, mode, device):
+        for i, j in enumerate(list(q.jobs)):
+            if j.source.stem == "late" and j.status == JobStatus.QUEUED:
+                q.remove(i)
+        return _good_stems(buf.samples.shape[1])
+
+    q._infer = fake
+    q.add(_job(tmp_path, "first"))
+    q.add(_job(tmp_path, "late"))
+    q.start()
+    qtbot.waitUntil(lambda: len(q.jobs) == 1 and
+                    q.jobs[0].status == JobStatus.DONE, timeout=10000)
+    assert q.jobs[0].source.stem == "first", "남은 작업은 끝까지 처리"

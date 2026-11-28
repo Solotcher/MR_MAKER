@@ -229,7 +229,7 @@ class BatchQueue(QObject):
         job = self._jobs[row]
         if job.status == JobStatus.QUEUED:
             job.status = JobStatus.CANCELLED
-            self.job_updated.emit(self._jobs.index(job))
+            row = self._row_of(job); (self.job_updated.emit(row) if row >= 0 else None)
         elif job.status == JobStatus.RUNNING:
             job.cancelled = True  # 협동 취소: 다음 단계 경계에서 CANCELLED로 전환
 
@@ -245,6 +245,30 @@ class BatchQueue(QObject):
             job.cancelled = False
             self.jobs_reset.emit()
             self.start()  # 유휴 상태에서도 재시도가 실제로 실행되도록
+
+    def remove(self, row: int) -> None:
+        """대기열에서 작업을 제거한다. RUNNING은 거부(먼저 취소 필요)."""
+        job = self._jobs[row]
+        if job.status == JobStatus.RUNNING:
+            return  # 조용히 무시 — UI도 RUNNING 행은 비활성화한다
+        job.stems = None  # 스템 메모리 즉시 해제
+        self._jobs.pop(row)
+        self.jobs_reset.emit()
+
+    def clear(self) -> None:
+        """RUNNING을 남기고 전부 제거한다(대기열 비우기)."""
+        keep = [j for j in self._jobs if j.status == JobStatus.RUNNING]
+        for j in self._jobs:
+            j.stems = None
+        self._jobs = keep
+        self.jobs_reset.emit()
+
+    def _row_of(self, job: Job) -> int:
+        """제거로 목록에서 사라진 작업은 -1(emit 생략용)."""
+        try:
+            return self._jobs.index(job)
+        except ValueError:
+            return -1
 
     def start(self) -> None:
         # 워커를 항상 투입한다(풀 maxThreadCount=1 → 직렬화). 실행 중 추가된
@@ -269,13 +293,15 @@ class BatchQueue(QObject):
             if not pending:
                 return
             for job in pending:
+                if job not in self._jobs:
+                    continue  # 처리 대기 중 제거됨 — 안전히 건너뜀
                 last_emit = [0.0]
 
                 def on_update(job=job) -> None:
                     now = time.monotonic()
                     if now - last_emit[0] >= self.progress_interval_s:
                         last_emit[0] = now
-                        self.job_updated.emit(self._jobs.index(job))
+                        row = self._row_of(job); (self.job_updated.emit(row) if row >= 0 else None)
 
                 if job.stems and job.transcribe_formats:
                     # 스템이 남아 있으면 전사 전용 재실행 — 재분리(수 분) 생략
@@ -289,7 +315,7 @@ class BatchQueue(QObject):
                         process_transcribe_job(job, cancel=lambda j=job: j.cancelled,
                                                engine_fn=self._transcribe_engine,
                                                on_update=on_update)
-                self.job_updated.emit(self._jobs.index(job))
+                row = self._row_of(job); (self.job_updated.emit(row) if row >= 0 else None)
                 if job.status == JobStatus.DONE:
                     # 메모리 상한: 최근 완료 1개만 스템을 유지한다(곡당 수백 MB).
                     for other in self._jobs:
