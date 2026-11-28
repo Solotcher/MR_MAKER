@@ -278,3 +278,21 @@ TYPE: 보류 minor 3건 + 스템 메모리 상한 + exe 재빌드/스모크
 TARGET: ui/main_window.py, pipeline/queue.py, ui/queue_panel.py, tests 3종, dist/
 DESCRIPTION: ① 음원 추출 실패 시 상태바에 파일명·사유 표시 ② 완료 작업 스템을 최근 1개만 유지(곡당 수백 MB 메모리 상한, [MIDI 추출] UX 유지) ③ 파일 대화상자 필터 라벨 '오디오'→'미디어' ④ 무음영상 extract_audio 회귀 테스트. 이후 exe 재빌드하고 mp4 입력 6-stem 스모크로 VIDEO_EXTS 프로즌 경로까지 검증(exit 0, 스템별 .mid+통합 MIDI+MusicXML).
 RESULT: 성공 (커밋 b774421·후속, 테스트 112/112, exe 스모크 exit 0)
+
+---
+[2026-11-28 18:38:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(구현), shell(pytest·실곡 스펙트럼 검증), subagent/oracle(최종 리뷰 실행 중), git
+TYPE: 백보컬(보컬 잔류) 비율 구현 (Task 1~2)
+TARGET: separation/mixer.py, pipeline/job.py, pipeline/queue.py, ui/workspace.py, ui/main_window.py, tests 2종
+DESCRIPTION: synthesize_mr에 vocal_ratio 인자 추가(제외 보컬을 비율만큼 가산, 포함 보컬은 무시, vocals 키 부재 크래시 방지). Job.vocal_ratio 필드와 큐 전달, 비율>0이면 MR 파일명 _v{N} 접미(기본 0%는 기존명 하위 호환). 워크스페이스 두 탭에 동기화된 슬라이더(0~100%, 라벨 갱신), add_files가 Job에 주입. 실곡 검증: 보컬 대역 에너지 2.5%(0%)→20.9%(20%)→50.5%(50%) 선형 확인.
+RESULT: 성공 (커밋 2건, 테스트 121/121)
+
+---
+[2026-11-28 19:10:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(수정), shell(pytest), subagent/oracle(백보컬 최종 리뷰), git
+TYPE: 백보컬 비율 최종 리뷰 반영
+TARGET: ui/main_window.py, ui/workspace.py, tests/test_ui.py
+DESCRIPTION: oracle 리뷰 — I-1 회귀 수정: A/B 뷰어가 _MR_v20 접미 파일을 못 찾던 것(endswith→포함 매칭). I-2 수정: 프로덕션 중앙 뷰어 페이지(A/B·스텝)에 보컬 잔류 슬라이더 노출(기존엔 워크스페이스 탭 페이지가 뷰어로 교체돼 실앱에서 슬라이더 사용 불가). Minor 3건(포함 시 무시 힌트, API 레벨 비율 검증, 큐 스냅샷 표시)은 보류로 리저 기록.
+RESULT: 성공 (테스트 123/123)

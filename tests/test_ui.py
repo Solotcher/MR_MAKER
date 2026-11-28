@@ -286,3 +286,43 @@ def test_job_carries_vocal_ratio_from_ui(qtbot, tmp_path: Path) -> None:
     win.workspace._ratio_sliders[0].setValue(30)
     win.add_files([src])
     assert win.queue.jobs[0].vocal_ratio == pytest.approx(0.3)
+
+# ── 보컬 비율 리뷰 수정 (I-1 A/B 접미 MR, I-2 뷰어 페이지 슬라이더) ─────────────
+
+def test_ab_viewer_loads_suffixed_mr(qtbot, tmp_path: Path) -> None:
+    """비율 접미 MR(_MR_v20)도 A/B 뷰어에 로드된다(리뷰 I-1 회귀)."""
+    import wave as _wave
+    src = tmp_path / "song.wav"
+    with _wave.open(str(src), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(44100)
+        wf.writeframes(b"\x00\x00" * 44100)
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    from studiostem.audio.io import AudioBuffer
+    from studiostem.pipeline.job import Job
+    from studiostem.pipeline.queue import process_job
+    t = np.arange(4410) / 44100
+    x = (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    z = AudioBuffer(np.stack([x, x]), 44100)
+    job = Job(source=src, mode="2stem", exclude={"vocals"},
+              output_dir=tmp_path / "out", formats=("wav",), vocal_ratio=0.2)
+    process_job(job, CPU, cancel=lambda: False,
+                infer=lambda buf, mode, device: {"vocals": z, "instrumental": z})
+    win.queue.add(job)
+    win._on_job_updated(0)
+    assert "MR" in win.player_ab._tracks, "_MR_v20 접미 MR도 A/B에 로드"
+
+
+def test_ratio_slider_on_center_pages(qtbot) -> None:
+    """실앱 중앙 뷰어 페이지에서도 보컬 잔류 슬라이더가 보인다(리뷰 I-2)."""
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    win.show()
+    sliders = win.workspace._ratio_sliders
+    assert len(sliders) >= 4, "탭 2 + 뷰어 페이지 2 = 최소 4개"
+    win.workspace.setCurrentIndex(0)
+    assert sliders[2].isVisible(), "A/B 페이지 슬라이더 노출"
+    win.workspace.setCurrentIndex(1)
+    assert sliders[3].isVisible(), "스텝 페이지 슬라이더 노출"

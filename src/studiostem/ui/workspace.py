@@ -26,7 +26,7 @@ class Workspace(QTabWidget):
         quick = QWidget()
         quick_lay = QVBoxLayout(quick)
         quick_lay.addWidget(QLabel("음원을 대기열에 추가하면 보컬/MR 2-스템으로 분리합니다."))
-        quick_lay.addLayout(self._ratio_row())
+        quick_lay.addLayout(self.ratio_row())
         self.addTab(quick, "MR 빠른 생성")
         # 탭 1: 멀티 스템 & 커스텀 믹스
         multi = QWidget()
@@ -38,7 +38,7 @@ class Workspace(QTabWidget):
             cb.setChecked(stem not in DEFAULT_EXCLUDE)
             self._checks[stem] = cb
             lay.addWidget(cb)
-        lay.addLayout(self._ratio_row())
+        lay.addLayout(self.ratio_row())
         lay.addStretch(1)
         self.addTab(multi, "멀티 스템 & 커스텀 믹스")
         # 탭 2: 트랙별 MIDI·악보 추출 (Phase 2 활성)
@@ -60,7 +60,7 @@ class Workspace(QTabWidget):
         p2_lay.addStretch(1)
         self.addTab(p2, "MIDI 추출")
 
-    def _ratio_row(self) -> QHBoxLayout:
+    def ratio_row(self) -> QHBoxLayout:
         """보컬 잔류 비율 행(슬라이더+라벨) — 두 탭이 하나의 값을 공유한다."""
         row = QHBoxLayout()
         row.addWidget(QLabel("보컬 잔류 비율:"))

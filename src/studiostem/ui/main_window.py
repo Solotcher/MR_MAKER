@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
         self.player_stems.position_changed.connect(self.view_stems.set_position)
         ab_widget = QWidget()
         ab_lay = QVBoxLayout(ab_widget)
+        ab_lay.addLayout(self.workspace.ratio_row())  # 보컬 잔류 비율(공유 값)
         ab_bar = QWidget()
         ab_h = QHBoxLayout(ab_bar)
         ab_play = QPushButton("재생")
@@ -131,6 +132,7 @@ class MainWindow(QMainWindow):
         self.workspace.set_center_widget(0, ab_widget)
         stem_widget = QWidget()
         stem_lay = QVBoxLayout(stem_widget)
+        stem_lay.addLayout(self.workspace.ratio_row())
         stem_lay.addWidget(self.view_stems, 1)
         self._stem_controls_host = stem_lay
         self._mixer_controls = None
@@ -173,7 +175,7 @@ class MainWindow(QMainWindow):
             self.view_ab.set_track("원본", original)
             self.player_ab.load({"원본": original})
             mr_buf = next((decode(p) for p in job.outputs
-                           if p.stem.endswith("_MR") and p.suffix == ".wav"), None)
+                           if "_MR" in p.stem and p.suffix == ".wav"), None)
             if mr_buf is not None:
                 self.view_ab.set_track("MR", mr_buf)
                 self.player_ab.load({"원본": original, "MR": mr_buf})
