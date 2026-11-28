@@ -323,3 +323,12 @@ TYPE: 대기열 제거 최종 리뷰 반영
 TARGET: pipeline/queue.py, tests/test_queue.py
 DESCRIPTION: oracle 리뷰 3건 수정 — C-1: remove 범위 가드(무선택 Delete(-1)로 최신 작업 오삭제 방지). I-1: clear가 유지 RUNNING 작업의 스템까지 절단해 전사가 DONE→FAILED로 뒤집히던 것을 제거 대상만 절단하도록 수정. I-2: 메모리 캡 루프의 무가드 .index를 _row_of 안전 조회로 교체(clear의 리스트 교체와 경합 시 워커 사망 방지). Minor TOCTOU는 기록만(확률 극저).
 RESULT: 성공 (테스트 132/132)
+
+---
+[2026-11-28 21:30:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(PyInstaller 빌드·exe 스모크 2건), git
+TYPE: exe 재빌드 + 스모크 (대기열 제거·백보컬 포함 최신)
+TARGET: dist/Studiostem/
+DESCRIPTION: 대기열 제거 기능과 백보컬 비율 리뷰 수정까지 포함한 최신 소스로 재빌드. 스모크 2건 모두 exit 0 — mp4 6-stem(영상→전사)과 실곡 mp3 2-stem(MR+전사).
+RESULT: 성공 (dist 최신화, EXIT6=0 EXIT2=0)
