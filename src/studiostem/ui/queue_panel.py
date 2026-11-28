@@ -150,7 +150,7 @@ class QueuePanel(QWidget):
 
     def _pick_files(self) -> None:
         exts = " ".join(f"*{e}" for e in sorted(SUPPORTED_EXTS))
-        paths, _ = QFileDialog.getOpenFileNames(self, "음원 추가", "", f"오디오 ({exts})")
+        paths, _ = QFileDialog.getOpenFileNames(self, "음원 추가", "", f"미디어 ({exts})")
         if paths:
             self.files_added.emit([Path(p) for p in paths])
 

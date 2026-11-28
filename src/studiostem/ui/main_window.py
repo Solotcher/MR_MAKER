@@ -79,7 +79,7 @@ class SettingsDialog(QDialog):
 
 
 class MainWindow(QMainWindow):
-    extract_done = Signal(int, int)  # (성공, 실패) — 백그라운드 추출 완료 통지
+    extract_done = Signal(int, int, str)  # (성공, 실패, 실패 사유) — 백그라운드 추출 완료 통지
     def __init__(self, device: Device | None = None,
                  infer: SeparationFn | None = None,
                  transcribe_engine: Callable | None = None) -> None:
@@ -264,23 +264,29 @@ class MainWindow(QMainWindow):
         class _Runner(QRunnable):
             def run(self) -> None:
                 ok = fail = 0
+                reasons: list[str] = []
                 from studiostem.audio.io import extract_audio
                 for v in vids:
                     try:
                         extract_audio(Path(v), out_dir / f"{Path(v).stem}.mp3")
                         ok += 1
-                    except Exception:  # noqa: BLE001 — 개별 실패는 나머지를 막지 않는다
+                    except Exception as e:  # noqa: BLE001 — 개별 실패는 나머지를 막지 않는다
                         fail += 1
+                        first = str(e).splitlines()[0] if str(e) else ""
+                        reasons.append(f"{Path(v).name}: {first[:60]}")
                 try:
-                    win.extract_done.emit(ok, fail)
+                    win.extract_done.emit(ok, fail, " · ".join(reasons))
                 except RuntimeError:
                     pass  # 창이 먼저 닫힌 경우 — 통지를 조용히 포기
 
         QThreadPool.globalInstance().start(_Runner())
 
-    def _on_extract_done(self, ok: int, fail: int) -> None:
+    def _on_extract_done(self, ok: int, fail: int, reasons: str = "") -> None:
         self.export_bar.set_extract_enabled(True)
-        self.statusBar().showMessage(f"음원 추출 완료 {ok}건 / 실패 {fail}건", 8000)
+        msg = f"음원 추출 완료 {ok}건 / 실패 {fail}건"
+        if reasons:
+            msg += f" — {reasons}"
+        self.statusBar().showMessage(msg, 8000)
 
     def run_transcription(self) -> None:
         """완료된 분리 결과(최근 1개)의 스템을 MIDI/MusicXML로 전사한다(FR-04)."""

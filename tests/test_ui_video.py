@@ -92,3 +92,32 @@ def test_queue_dialog_filter_includes_video(qtbot, monkeypatch) -> None:
     qtbot.addWidget(panel)
     panel._pick_files()
     assert ".mp4" in captured.get("filter", ""), "파일 대화상자 필터에 영상 포함"
+
+def test_extract_failure_shows_reason(qtbot, tmp_path: Path, monkeypatch) -> None:
+    """실패 원인(파일명·사유)이 상태바에 보인다 — '0건'만으로는 원인을 알 수 없다."""
+    fake = tmp_path / "x.mp4"
+    fake.write_bytes(b"not a video")
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    win.export_bar.set_output_dir(tmp_path / "out3")
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames",
+                        staticmethod(lambda *a, **k: ([str(fake)], "")))
+    win._extract_audio()
+    qtbot.waitUntil(lambda: "완료" in win.statusBar().currentMessage(), timeout=10000)
+    msg = win.statusBar().currentMessage()
+    assert "x.mp4" in msg, "실패 파일명 표시"
+
+
+def test_queue_dialog_filter_label_is_media(qtbot, monkeypatch) -> None:
+    captured: dict = {}
+
+    def fake_dialog(*a, **k):
+        captured["filter"] = a[3] if len(a) > 3 else k.get("filter", "")
+        return ([], "")
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", fake_dialog)
+    panel = QueuePanel(BatchQueue(device=CPU))
+    qtbot.addWidget(panel)
+    panel._pick_files()
+    assert captured.get("filter", "").startswith("미디어"), "라벨-내용 일치(오디오+영상)"
+

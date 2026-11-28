@@ -260,3 +260,12 @@ TYPE: UI 진행률 표시 근본 수정 + 언슬롭 감사(실측)
 TARGET: separation/engine.py, ui/queue_panel.py, tests 2종, .tmp/ui_probe(스크린샷)
 DESCRIPTION: '변환 프로그레스 안 나옴'의 2중 원인을 모두 수정 — ① demucs_onnx가 시작/종료만 보고(중간 진행 부재) → verbose 청크 완료 줄 파싱으로 중간 진행률 보고(60초 실측 궤적에 0.08 등 중간값 확인) ② 작업 행이 패널 폭을 넘어 가로 스크롤로 %가 화면 밖 — 행 줄바꿈+가로 스크롤 제거(캡처로 확인). offscreen 실측 스크린샷 4장으로 언슬롭 감사 수행, 개선사항 보고용으로 정리.
 RESULT: 성공 (커밋 2건, 테스트 102/102)
+
+---
+[2026-11-28 12:40:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: write/edit(구현), shell(pytest·offscreen 스크린샷 2차 캡처), unslop 스킬, git
+TYPE: 언슬롭 UI 개선 7항목 적용 (사용자 승인)
+TARGET: ui/theme.py(신설), app.py, ui/main_window.py, ui/export_bar.py, ui/queue_panel.py, ui/workspace.py, tests/test_ui_theme.py(신설)
+DESCRIPTION: 승인된 언슬롭 방향(스튜디오 랙 그래파이트+앰버 액센트)으로 앱 QSS 테마 신설(4px 리듬·헤어라인 경계·radius 8/12). 헤더 장치 배지 이모지를 색상 상태 도트로 교체. 내보내기 바를 경로 그룹/액션 그룹으로 분리하고 '변환 시작'을 유일한 primary로 강조. 큐 행에 단색 진행 바 delegate 추가. 빈 큐 중앙 안내 문구(리사이즈 대응). 탭명 '트랙별 MIDI·악보 추출'→'MIDI 추출'. 부수로 큐→안내 연결을 바운드 메서드로 전환(수신자 없는 람다의 소멸 후 호출 재발 차단). offscreen 실측 스크린샷으로 시각 확인 완료.
+RESULT: 성공 (테스트 108/108 2회)

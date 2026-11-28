@@ -228,3 +228,14 @@ def test_progress_updates_emit(tmp_path: Path, qtbot, monkeypatch) -> None:
     qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
     assert received.count(0) >= 2, "진행 중 업데이트 발신"
     assert q.jobs[0].progress == 1.0
+
+def test_old_jobs_release_stems(tmp_path: Path, qtbot) -> None:
+    """완료 작업이 늘어도 스템은 최근 1개만 유지 — 메모리(곡당 수백 MB) 상한."""
+    q = BatchQueue(device=CPU, infer=lambda buf, mode, device: _good_stems())
+    q.add(_job(tmp_path, "old"))
+    q.add(_job(tmp_path, "new"))
+    q.start()
+    qtbot.waitUntil(lambda: all(j.status == JobStatus.DONE for j in q.jobs),
+                    timeout=10000)
+    assert q.jobs[0].stems is None, "구작업 스템 해제"
+    assert q.jobs[1].stems is not None, "최근 작업 스템 유지([MIDI 추출] 대상)"

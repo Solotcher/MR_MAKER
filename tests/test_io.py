@@ -208,3 +208,11 @@ def test_extract_audio_rejects_non_video(tmp_path: Path) -> None:
     from studiostem.audio.io import extract_audio
     with pytest.raises(ValueError, match="영상"):
         extract_audio(tmp_path / "a.mp3", tmp_path / "a_out.mp3")
+
+def test_extract_audio_without_audio_fails_clearly(tmp_path: Path) -> None:
+    """무음 영상 → 명확한 RuntimeError(회귀 방지 — 리뷰 보류 항목)."""
+    from studiostem.audio.io import extract_audio
+    mp4 = tmp_path / "mute.mp4"
+    _make_mp4(mp4, with_audio=False)
+    with pytest.raises(RuntimeError, match="음원 추출 실패"):
+        extract_audio(mp4, tmp_path / "mute.mp3")

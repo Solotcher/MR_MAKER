@@ -288,6 +288,12 @@ class BatchQueue(QObject):
                                                engine_fn=self._transcribe_engine,
                                                on_update=on_update)
                 self.job_updated.emit(self._jobs.index(job))
+                if job.status == JobStatus.DONE:
+                    # 메모리 상한: 최근 완료 1개만 스템을 유지한다(곡당 수백 MB).
+                    for other in self._jobs:
+                        if other is not job and other.stems is not None:
+                            other.stems = None
+                            self.job_updated.emit(self._jobs.index(other))
                 for msg in job.notices:
                     self.notice.emit(msg)  # FR-01-3 폴백 토스트
                 if job.reprocessed and job.status == JobStatus.DONE:
