@@ -101,6 +101,10 @@ class QueuePanel(QWidget):
         self._empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._empty_hint.setProperty("role", "muted")
         self._empty_hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        from PySide6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence(Qt.Key.Key_Delete), self._list,
+                  context=Qt.ShortcutContext.WidgetWithChildrenShortcut,
+                  activated=lambda: self._remove_row(self._list.currentIndex().row()))
         lay.addWidget(self._list, 1)
         queue.jobs_reset.connect(self._update_empty)
         queue.job_updated.connect(self._touch_empty)  # 바운드 메서드 — 소멸 시 자동 해제
@@ -127,7 +131,7 @@ class QueuePanel(QWidget):
             self._empty_hint.setGeometry(self._list.rect())
 
     def _context_menu(self, pos) -> None:
-        """대기열 항목 우클릭: 취소/재시도/우선순위 (FR-02-3)."""
+        """대기열 항목 우클릭: 취소/재시도/우선순위/제거 (FR-02-3)."""
         idx = self._list.indexAt(pos)
         if not idx.isValid():
             return
@@ -137,7 +141,15 @@ class QueuePanel(QWidget):
         menu.addAction("재시도", lambda: self.retry_row(idx.row()))
         menu.addAction("위로", lambda: self.move_row(idx.row(), -1))
         menu.addAction("아래로", lambda: self.move_row(idx.row(), +1))
+        menu.addSeparator()
+        running = self._queue.jobs[idx.row()].status == JobStatus.RUNNING
+        act = menu.addAction("대기열에서 제거", lambda: self._remove_row(idx.row()))
+        act.setEnabled(not running)  # 처리 중은 먼저 취소 필요
+        menu.addAction("대기열 비우기", self._queue.clear)
         menu.exec(self._list.viewport().mapToGlobal(pos))
+
+    def _remove_row(self, row: int) -> None:
+        self._queue.remove(row)
 
     def cancel_row(self, row: int) -> None:
         self._queue.cancel(row)

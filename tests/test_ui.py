@@ -326,3 +326,42 @@ def test_ratio_slider_on_center_pages(qtbot) -> None:
     assert sliders[2].isVisible(), "A/B 페이지 슬라이더 노출"
     win.workspace.setCurrentIndex(1)
     assert sliders[3].isVisible(), "스텝 페이지 슬라이더 노출"
+
+# ── 대기열 제거 UI (2026-11-28-queue-remove Task 2) ───────────────────────────
+
+def test_delete_key_removes_selected_row(qtbot, tmp_path: Path) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from studiostem.pipeline.job import Job
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueuePanel
+
+    q = BatchQueue(device=CPU)
+    panel = QueuePanel(q)
+    qtbot.addWidget(panel)
+    panel.show()
+    q.add(Job(source=tmp_path / "a.wav", mode="2stem", exclude=set(),
+              output_dir=tmp_path, formats=("wav",)))
+    panel._list.setCurrentIndex(panel._list.model().index(0, 0))
+    panel.activateWindow()
+    panel._list.setFocus()
+    qtbot.waitUntil(lambda: QApplication.instance().focusWidget() is panel._list,
+                    timeout=2000)
+    qtbot.keyClick(panel._list.viewport(), Qt.Key.Key_Delete)
+    assert not q.jobs, "Delete 키로 선택 행 제거"
+
+
+def test_remove_row_refuses_running(qtbot, tmp_path: Path) -> None:
+    from studiostem.pipeline.job import Job, JobStatus
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueuePanel
+
+    q = BatchQueue(device=CPU)
+    panel = QueuePanel(q)
+    qtbot.addWidget(panel)
+    q.add(Job(source=tmp_path / "a.wav", mode="2stem", exclude=set(),
+              output_dir=tmp_path, formats=("wav",)))
+    q.jobs[0].status = JobStatus.RUNNING
+    panel._remove_row(0)
+    assert len(q.jobs) == 1, "RUNNING 제거 거부"
