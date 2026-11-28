@@ -57,6 +57,9 @@ class QueuePanel(QWidget):
         lay.addWidget(QLabel("파일을 여기에 끌어다 놓기"))
         self._list = QListView()
         self._list.setModel(QueueModel(queue, self))
+        self._list.setWordWrap(True)  # 파일명+메타+진행률이 길어도 화면 안에 보인다
+        self._list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._list.customContextMenuRequested.connect(self._context_menu)
         lay.addWidget(self._list, 1)

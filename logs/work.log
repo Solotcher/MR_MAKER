@@ -242,3 +242,12 @@ TYPE: PRD 분석 및 프로젝트 계획 수립 (읽기 전용 조사·분석)
 TARGET: windows_ai_mr_prd.md, C:\Users\User\.gemini\rules_mcp_logging.md(표 등록)
 DESCRIPTION: StudioStem AI PRD(v1.0) 전문 분석. Phase 1~3 범위, FR-01~05, NFR-01~03, 아키텍처(하이브리드 CPU STFT + ONNX Runtime DirectML 추론), 리스크 3건 파악. writing-plans 스킬 로드 후 계획 작성 진행. 핵심 기술 스택 검증을 librarian 서브에이전트에 위임해 병행.
 RESULT: 성공(분석 완료)
+
+---
+[2026-11-28 11:10:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(구현), shell(pytest), subagent/oracle(영상 기능 최종 리뷰), git
+TYPE: 영상 기능 리뷰 반영 + 변환 진행률 표시 수정
+TARGET: ui/main_window.py, ui/export_bar.py, separation/engine.py, tests 2종
+DESCRIPTION: oracle 최종 리뷰(98/98 재확인, 무음영상 extract 실증) 반영 — Important 1건 수정: 음원 추출을 QRunnable 백그라운드로 전환(실행 중 버튼 비활성·완료 시그널 복구, GUI 블로킹 제거). 사용자 제보 '변환 프로그레스 안 나옴' 근본 원인 수정: demucs_onnx가 시작/종료만 보고(progress=False)하던 것을 verbose 청크 완료 줄 파싱으로 중간 진행률 보고. Minor 3건(실패 원인 상세, 무음영상 extract 테스트, 필터 라벨)은 보류로 리저 기록.
+RESULT: 성공 (커밋 3건, 테스트 101/101)

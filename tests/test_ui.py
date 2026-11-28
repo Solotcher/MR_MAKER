@@ -248,3 +248,16 @@ def test_gpu_index_selection(qtbot) -> None:
     dlg.select_backend("dml")
     dlg.select_gpu(1)
     assert dlg.chosen_device().index == 1, "내장/외장 GPU 선택 반영"
+
+def test_queue_list_wraps_long_rows(qtbot) -> None:
+    """긴 작업 행(파일명+메타+진행률)이 줄바꿈되어 진행률이 화면 안에 보인다."""
+    from PySide6.QtCore import Qt
+
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueuePanel
+
+    panel = QueuePanel(BatchQueue(device=CPU))
+    qtbot.addWidget(panel)
+    assert panel._list.wordWrap(), "행 줄바꿈 — 가로 스크롤로 진행률이 잘리지 않게"
+    assert panel._list.horizontalScrollBarPolicy() == \
+        Qt.ScrollBarPolicy.ScrollBarAlwaysOff
