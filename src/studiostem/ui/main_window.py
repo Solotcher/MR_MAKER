@@ -130,6 +130,7 @@ class MainWindow(QMainWindow):
         self.queue_panel.files_added.connect(self.add_files)
         self.export_bar.start_clicked.connect(self.queue.start)
         self.export_bar.open_folder_clicked.connect(self._open_output_folder)
+        self.export_bar.extract_audio_clicked.connect(self._extract_audio)
 
         central = QWidget()
         v = QVBoxLayout(central)
@@ -231,6 +232,27 @@ class MainWindow(QMainWindow):
     def _open_output_folder(self) -> None:
         import os
         os.startfile(self.export_bar.output_dir())  # noqa: S606 — Windows 탐색기 열기
+
+    def _extract_audio(self) -> None:
+        """영상 파일에서 오디오 트랙만 mp3로 저장한다(설계 B). 큐를 거치지 않는다."""
+        from PySide6.QtWidgets import QFileDialog
+
+        from studiostem.audio.io import extract_audio
+
+        vids, _ = QFileDialog.getOpenFileNames(
+            self, "영상 음원 추출", "",
+            "영상 (*.mp4 *.mkv *.mov *.webm *.avi *.m4v)")
+        if not vids:
+            return
+        out_dir = self.export_bar.output_dir()
+        ok = fail = 0
+        for v in vids:
+            try:
+                extract_audio(Path(v), out_dir / f"{Path(v).stem}.mp3")
+                ok += 1
+            except Exception:  # noqa: BLE001 — 개별 실패는 나머지 추출을 막지 않는다
+                fail += 1
+        self.statusBar().showMessage(f"음원 추출 완료 {ok}건 / 실패 {fail}건", 8000)
 
     def run_transcription(self) -> None:
         """완료된 분리 결과(최근 1개)의 스템을 MIDI/MusicXML로 전사한다(FR-04)."""

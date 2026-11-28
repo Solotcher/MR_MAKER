@@ -12,6 +12,7 @@ _DEFAULT_DIR = Path.home() / "Music" / "StudioStem"
 class ExportBar(QWidget):
     start_clicked = Signal()
     open_folder_clicked = Signal()
+    extract_audio_clicked = Signal()  # [영상 음원 추출] → MainWindow._extract_audio
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -36,11 +37,15 @@ class ExportBar(QWidget):
         start.clicked.connect(self.start_clicked.emit)
         open_folder = QPushButton("결과 폴더 열기")
         open_folder.clicked.connect(self.open_folder_clicked.emit)
+        extract_btn = QPushButton("영상 음원 추출")
+        extract_btn.clicked.connect(self.extract_audio_clicked.emit)
         path_row.addWidget(QLabel("저장 위치:"))
         path_row.addWidget(self._dir_label, 1)
         path_row.addWidget(pick)
         path_row.addWidget(start)
         path_row.addWidget(open_folder)
+        path_row.addWidget(extract_btn)
+        self._extract_btn = extract_btn
         lay.addLayout(path_row)
 
     def options(self) -> tuple[str, ...]:
