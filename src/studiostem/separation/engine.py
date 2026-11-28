@@ -11,7 +11,9 @@ Task 1 스파이크 결론이 반영된 설계:
 """
 from __future__ import annotations
 
+import contextlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -168,9 +170,30 @@ def ensure_stereo(buf: AudioBuffer) -> AudioBuffer:
     raise SeparationError(f"지원하지 않는 채널 구성: {buf.samples.shape[0]}ch (mono/stereo만 지원)")
 
 
+class _ChunkSink:
+    """demucs-onnx verbose stdout에서 청크 완료 줄만 골라 진행률로 바꾼다."""
+
+    _CHUNK_RE = re.compile(r"chunk\s+(\d+)/(\d+)")
+
+    def __init__(self, on_progress: ProgressFn) -> None:
+        self._cb = on_progress
+
+    def write(self, s: str) -> int:
+        m = self._CHUNK_RE.search(s)
+        if m:
+            self._cb(min(int(m[1]) / int(m[2]), 1.0))
+        return len(s)
+
+    def flush(self) -> None:
+        pass
+
+
 def _default_infer(buf: AudioBuffer, mode: str, device: Device,
                    on_progress: ProgressFn | None) -> dict[str, np.ndarray]:
-    """demucs-onnx 공개 API로 분리한다. 반환: 모델 원본 스템 dict."""
+    """demucs-onnx 공개 API로 분리한다. 반환: 모델 원본 스템 dict.
+
+    verbose 청크 완료 줄을 파싱해 중간 진행률을 보고한다(0/1만이 아니라).
+    """
     import demucs_onnx
 
     model = "htdemucs" if mode == "2stem" else "htdemucs_6s"
@@ -181,10 +204,14 @@ def _default_infer(buf: AudioBuffer, mode: str, device: Device,
     with tempfile.TemporaryDirectory(prefix="studiostem_sep_") as td:
         wav_path = Path(td) / "input.wav"
         demucs_onnx.write_wav(wav_path, stereo.samples, stereo.sample_rate)
-        stems = demucs_onnx.separate(wav_path, model=model,
-                                     providers=_providers_for(device),
-                                     precision="fp32", progress=False,
-                                     cache_dir=_model_cache_dir())
+        kwargs = dict(model=model, providers=_providers_for(device),
+                      precision="fp32", progress=False,
+                      cache_dir=_model_cache_dir())
+        if on_progress:
+            with contextlib.redirect_stdout(_ChunkSink(on_progress)):
+                stems = demucs_onnx.separate(wav_path, verbose=True, **kwargs)
+        else:
+            stems = demucs_onnx.separate(wav_path, **kwargs)
     return {k: np.asarray(v, dtype=np.float32) for k, v in stems.items()}
 
 

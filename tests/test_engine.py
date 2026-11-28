@@ -148,3 +148,32 @@ def test_active_dml_index_updated() -> None:
 
     separate(_buf(), "2stem", Device("dml", 2, "GPU2"), _infer=fake)
     assert eng._dml_device_index == 2
+
+# ── 청크 진행률 (실제 변환 중 UI 진행 표시, 2026-11-28) ───────────────────────
+
+def test_chunk_sink_parses_progress() -> None:
+    from studiostem.separation.engine import _ChunkSink
+    got: list[float] = []
+    sink = _ChunkSink(got.append)
+    sink.write("  chunks: 32 x 343980 samples (7.8 s)\n")  # 무관한 줄 무시
+    sink.write("    chunk 8/32: 3.2s elapsed\n")
+    sink.write("    chunk 32/32: 9.9s elapsed\n")
+    assert got == [8 / 32, 1.0]
+
+
+def test_default_infer_reports_chunk_progress(monkeypatch) -> None:
+    import studiostem.separation.engine as eng
+
+    def fake_separate(input, output_dir=None, **kw):
+        print("    chunk 1/4: 1.0s elapsed")
+        print("    chunk 4/4: 4.0s elapsed")
+        return {"vocals": np.zeros((2, 4)), "instrumental": np.zeros((2, 4))}
+
+    monkeypatch.setattr("demucs_onnx.separate", fake_separate)
+    monkeypatch.setattr("demucs_onnx.write_wav", lambda *a, **k: None)
+    got: list[float] = []
+    buf = AudioBuffer(np.zeros((2, 8), np.float32), SR)
+    eng._default_infer(buf, "2stem", Device("cpu", -1, "CPU"), got.append)
+    assert got[0] == 0.0, "시작 보고 유지"
+    assert any(0 < p < 1 for p in got), "중간 진행 보고(청크 완료)"
+    assert got[-1] == 1.0
