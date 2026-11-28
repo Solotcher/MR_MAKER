@@ -14,7 +14,9 @@ from pathlib import Path
 import imageio_ffmpeg
 import numpy as np
 
-SUPPORTED_EXTS = {".wav", ".mp3", ".flac", ".m4a", ".ogg"}
+AUDIO_EXTS = frozenset({".wav", ".mp3", ".flac", ".m4a", ".ogg"})
+VIDEO_EXTS = frozenset({".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"})
+SUPPORTED_EXTS = AUDIO_EXTS | VIDEO_EXTS  # 영상은 decode/extract에서 오디오 트랙만 사용
 ENCODABLE_EXTS = {".wav", ".mp3", ".flac"}
 
 

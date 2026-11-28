@@ -134,3 +134,50 @@ def test_decode_unsupported_ext(tmp_path: Path) -> None:
     p.write_bytes(b"\x00\x01")
     with pytest.raises(ValueError):
         decode(p)
+
+# ── 영상 컨테이너 입력 (2026-11-28-video-audio-extract Task 1) ────────────────
+
+def _make_mp4(path: Path, with_audio: bool = True) -> None:
+    exe = imageio_ffmpeg.get_ffmpeg_exe()
+    cmd = [exe, "-hide_banner", "-loglevel", "error", "-y"]
+    if with_audio:
+        cmd += ["-f", "lavfi", "-i", "sine=frequency=440:duration=1"]
+    cmd += ["-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=1"]
+    if with_audio:
+        cmd += ["-c:v", "mpeg4", "-c:a", "aac", "-shortest", str(path)]
+    else:
+        cmd += ["-c:v", "mpeg4", str(path)]
+    subprocess.run(cmd, check=True)
+
+
+def test_decode_video_file(tmp_path: Path) -> None:
+    mp4 = tmp_path / "clip.mp4"
+    _make_mp4(mp4)
+    buf = decode(mp4)
+    assert buf.sample_rate == 44100
+    assert abs(buf.samples.shape[1] / 44100 - 1.0) < 0.2, "1초 오디오 트랙"
+
+
+def test_decode_video_uppercase_ext(tmp_path: Path) -> None:
+    mp4 = tmp_path / "CLIP.MP4"
+    _make_mp4(mp4)
+    assert decode(mp4).samples.shape[1] > 0, "대문자 확장자도 허용"
+
+
+def test_metadata_video(tmp_path: Path) -> None:
+    mp4 = tmp_path / "c.mp4"
+    _make_mp4(mp4)
+    assert 0.5 < metadata(mp4).duration_s < 1.5
+
+
+def test_decode_video_without_audio_fails_clearly(tmp_path: Path) -> None:
+    mp4 = tmp_path / "mute.mp4"
+    _make_mp4(mp4, with_audio=False)
+    with pytest.raises(RuntimeError, match="디코딩 실패"):
+        decode(mp4)
+
+
+def test_video_exts_member() -> None:
+    from studiostem.audio.io import SUPPORTED_EXTS, VIDEO_EXTS
+    assert {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"} <= SUPPORTED_EXTS
+    assert ".mp3" in SUPPORTED_EXTS and ".mp4" in VIDEO_EXTS
