@@ -57,6 +57,7 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
             job.status = JobStatus.CANCELLED
             return
         buf = decode(job.source)
+        job.stage = "분리"
         if _cancelled():
             job.status = JobStatus.CANCELLED
             return
@@ -67,6 +68,7 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
             job.status = JobStatus.CANCELLED
             return
         mr = synthesize_mr_with(stems, job)
+        job.stage = "MR 합성"
         report = check_integrity(mr)
         if (_integrity_bad(report) and device.backend != "cpu"):
             # NFR-02: 오류 판정 → CPU 정밀 모드로 자동 재처리 1회
@@ -141,6 +143,7 @@ def process_transcribe_job(job: Job, cancel: Callable[[], bool],
             return
         job.status = JobStatus.RUNNING
         job.progress = 0.0
+        job.stage = "전사"
         if on_update:
             on_update()
         if _cancelled():

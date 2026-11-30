@@ -365,3 +365,20 @@ def test_remove_row_refuses_running(qtbot, tmp_path: Path) -> None:
     q.jobs[0].status = JobStatus.RUNNING
     panel._remove_row(0)
     assert len(q.jobs) == 1, "RUNNING 제거 거부"
+
+def test_queue_row_shows_stage(qtbot, tmp_path: Path) -> None:
+    from studiostem.pipeline.job import Job, JobStatus
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueueModel, QueuePanel
+    q = BatchQueue(device=CPU)
+    panel = QueuePanel(q)
+    qtbot.addWidget(panel)
+    job = Job(source=tmp_path / "a.wav", mode="2stem", exclude=set(),
+              output_dir=tmp_path, formats=("wav",))
+    job.status = JobStatus.RUNNING
+    job.stage = "분리"
+    job.progress = 0.4
+    q.add(job)
+    model = panel._list.model()
+    text = model.data(model.index(0, 0))
+    assert "분리" in text and "40%" in text, "행에 단계+진행률"

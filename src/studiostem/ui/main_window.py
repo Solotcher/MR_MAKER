@@ -302,5 +302,6 @@ class MainWindow(QMainWindow):
         job = done[-1]
         job.transcribe_formats = ("midi", "musicxml")
         job.quantize = self.workspace.quantize()
+        job.stage = ""  # 전사 단계 재실행 — 단계 표시 리셋
         job.status = JobStatus.QUEUED  # 전사 단계 재실행(오디오 outputs는 유지)
         self.queue.start()

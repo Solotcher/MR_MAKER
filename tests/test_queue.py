@@ -336,3 +336,30 @@ def test_row_of_unknown_job_is_minus_one(tmp_path: Path) -> None:
     """목록에 없는 작업 행 조회는 -1(emit 억제 계약 — 리뷰 I-2 가드 핀)."""
     q = BatchQueue(device=CPU)
     assert q._row_of(_job(tmp_path, "x")) == -1
+
+# ── 작업 단계 표시 (2026-11-28-job-stage-status Task 1) ───────────────────────
+
+def test_job_stage_transitions(tmp_path: Path, qtbot) -> None:
+    q = BatchQueue(device=CPU)
+    seen: list[str] = []
+
+    def fake(buf, mode, device):
+        seen.append(q.jobs[0].stage)
+        return _good_stems(buf.samples.shape[1])
+
+    q._infer = fake
+    job = _job(tmp_path, "s")
+    job.transcribe_formats = ("midi",)
+    q.add(job)
+
+    def fake_tr(stems, quantize, **kw):
+        seen.append(job.stage)
+        from studiostem.transcribe.engine import TranscriptionResult
+        return TranscriptionResult(stems={}, bpm=120.0,
+                                   beats=np.array([0.0]),
+                                   downbeats=np.array([0.0]))
+
+    q._transcribe_engine = fake_tr
+    q.start()
+    qtbot.waitUntil(lambda: job.status == JobStatus.DONE, timeout=10000)
+    assert "분리" in seen and "전사" in seen, "단계 기록"

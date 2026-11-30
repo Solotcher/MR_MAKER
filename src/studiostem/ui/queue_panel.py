@@ -45,7 +45,8 @@ class QueueModel(QAbstractListModel):
         if not index.isValid() or role != Qt.ItemDataRole.DisplayRole:
             return None
         job = self._queue.jobs[index.row()]
-        meta = f" {job.progress:.0%}" if job.status == JobStatus.RUNNING else ""
+        meta = f" {job.stage or '처리 중'} {job.progress:.0%}" \
+            if job.status == JobStatus.RUNNING else ""
         err = f" — {job.error}" if job.error else ""
         info = f" · {job.info}" if job.info else ""
         return f"{job.source.name}{info} · {_STATUS_KO[job.status]}{meta}{err}"
