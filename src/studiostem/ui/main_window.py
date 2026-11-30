@@ -118,6 +118,11 @@ class MainWindow(QMainWindow):
         ab_widget = QWidget()
         ab_lay = QVBoxLayout(ab_widget)
         ab_lay.addLayout(self.workspace.ratio_row())  # 보컬 잔류 비율(공유 값)
+        self._center_progress = []
+        from studiostem.ui.progress_strip import ProgressStrip
+        strip = ProgressStrip()
+        self._center_progress.append(strip)
+        ab_lay.addWidget(strip)
         ab_bar = QWidget()
         ab_h = QHBoxLayout(ab_bar)
         ab_play = QPushButton("재생")
@@ -133,6 +138,10 @@ class MainWindow(QMainWindow):
         stem_widget = QWidget()
         stem_lay = QVBoxLayout(stem_widget)
         stem_lay.addLayout(self.workspace.ratio_row())
+        from studiostem.ui.progress_strip import ProgressStrip
+        strip2 = ProgressStrip()
+        self._center_progress.append(strip2)
+        stem_lay.addWidget(strip2)
         stem_lay.addWidget(self.view_stems, 1)
         self._stem_controls_host = stem_lay
         self._mixer_controls = None
@@ -142,6 +151,9 @@ class MainWindow(QMainWindow):
         self.export_bar.open_folder_clicked.connect(self._open_output_folder)
         self.export_bar.extract_audio_clicked.connect(self._extract_audio)
         self.extract_done.connect(self._on_extract_done)
+        self._center_progress.append(self.workspace.p2_strip)
+        self.queue.job_updated.connect(self._update_center_progress)
+        self.queue.jobs_reset.connect(self._update_center_progress)
 
         central = QWidget()
         v = QVBoxLayout(central)
@@ -160,6 +172,18 @@ class MainWindow(QMainWindow):
 
     def _show_notice(self, msg: str) -> None:
         self.statusBar().showMessage(msg, 8000)
+
+    def _update_center_progress(self, *_args) -> None:
+        """중앙 탭 3곳의 진행 스트립을 현재 작업 기준으로 갱신한다.
+
+        현재 작업 = 처리 중인 마지막 작업, 없으면 최근 작업(완료 상태 유지).
+        """
+        from studiostem.pipeline.job import JobStatus
+        jobs = self.queue.jobs
+        running = [j for j in jobs if j.status == JobStatus.RUNNING]
+        current = running[-1] if running else (jobs[-1] if jobs else None)
+        for strip in self._center_progress:
+            strip.set_job(current)
 
     def _on_job_updated(self, row: int) -> None:
         """작업 완료 시 결과를 파형 뷰어/플레이어에 로드한다(FR-05-1)."""

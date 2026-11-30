@@ -44,6 +44,9 @@ class Workspace(QTabWidget):
         # 탭 2: 트랙별 MIDI·악보 추출 (Phase 2 활성)
         p2 = QWidget()
         p2_lay = QVBoxLayout(p2)
+        from studiostem.ui.progress_strip import ProgressStrip
+        self.p2_strip = ProgressStrip()  # 전사 진행(메인 윈도우가 갱신)
+        p2_lay.addWidget(self.p2_strip)
         p2_lay.addWidget(QLabel(
             "완료된 분리 결과의 스템을 MIDI와 MusicXML로 변환합니다.\n"
             "결과는 큐베이스에 드래그해 바로 쓸 수 있습니다(트랙별 .mid + 통합 .mid + .musicxml)."))

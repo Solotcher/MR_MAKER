@@ -444,3 +444,33 @@ def test_detail_panel_follows_selection_not_updates(qtbot, tmp_path: Path) -> No
     panel._list.setCurrentIndex(panel._list.model().index(1, 0))  # B 선택
     q.job_updated.emit(0)  # A의 진행 emit — 패널이 A로 전환되면 안 됨
     assert "b.wav" in panel._detail_file.text(), "선택 작업 유지"
+
+# ── 중앙 탭 진행 스트립 (사용자 요청: 빠른생성/스템/MIDI 칸에서 진행 표시) ─────
+
+def test_center_progress_on_three_pages(qtbot) -> None:
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    assert len(win._center_progress) == 3, "빠른생성/스템/MIDI 탭 3곳"
+
+
+def test_center_progress_tracks_current_job(qtbot, tmp_path: Path) -> None:
+    from studiostem.pipeline.job import Job, JobStatus
+    from studiostem.pipeline.queue import BatchQueue
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    job = Job(source=tmp_path / "a.wav", mode="2stem", exclude=set(),
+              output_dir=tmp_path, formats=("wav",))
+    win.queue.add(job)
+    win._update_center_progress()  # 대기 — 숨김 또는 0%
+    strip = win._center_progress[0]
+    assert strip._bar.value() == 0
+    job.status = JobStatus.RUNNING
+    job.stage = "분리"
+    job.progress = 0.4
+    win._update_center_progress()
+    assert strip._bar.value() == 40, "중앙 탭에서 진행률 상승"
+    assert "분리" in strip._label.text() and "a.wav" in strip._label.text()
+    job.status = JobStatus.DONE
+    job.progress = 1.0
+    win._update_center_progress()
+    assert strip._bar.value() == 100 and "완료" in strip._label.text()

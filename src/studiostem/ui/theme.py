@@ -93,6 +93,18 @@ QTabBar::tab:selected {{ color: {_TEXT}; border-bottom: 2px solid {ACCENT}; }}
 QTabBar::tab:hover {{ color: {_TEXT}; }}
 
 QStatusBar {{ background: {_SURFACE}; color: {_TEXT_2}; }}
+QProgressBar {{
+    background: {_SURFACE_2};
+    border: 1px solid {_BORDER};
+    border-radius: 6px;
+    height: 14px;
+    text-align: center;
+    color: {_TEXT_2};
+}}
+QProgressBar::chunk {{
+    background: {ACCENT};
+    border-radius: 5px;
+}}
 QScrollBar:vertical {{
     background: transparent; width: 10px; margin: 2px;
 }}
