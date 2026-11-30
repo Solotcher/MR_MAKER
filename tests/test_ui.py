@@ -196,8 +196,8 @@ def test_done_loads_viewers(qtbot, tmp_path: Path) -> None:
     qtbot.waitUntil(lambda: win.queue.jobs and
                     win.queue.jobs[0].status == JobStatus.DONE, timeout=20000)
     # 상태 DONE 직후 시그널 전달과 경합하므로 결과(뷰어 로드)를 기다린다
-    qtbot.waitUntil(lambda: "MR" in win.view_ab.track_names(), timeout=10000), \
-        "완료 시 A/B 뷰어에 MR 로드"
+    qtbot.waitUntil(lambda: "MR" in win.view_ab.track_names(),
+                    timeout=10000)
     assert "vocals" in win.view_stems.track_names(), "완료 시 스템 뷰어에 스템 로드"
     assert set(win.player_stems._tracks) == set(STEMS_6)
 
@@ -421,3 +421,26 @@ def test_detail_panel_survives_removed_selection(qtbot, tmp_path: Path) -> None:
     panel._list.setCurrentIndex(panel._list.model().index(0, 0))
     q.remove(0)
     panel._touch_detail(-1)  # 제거 후 emit(-1)이 와도 크래시 없이 무시
+
+def test_detail_panel_follows_selection_not_updates(qtbot, tmp_path: Path) -> None:
+    """선택한 작업이 화면에 유지되고, 다른 작업의 갱신이 패널을 강탈하지 않는다(리뷰 I-1)."""
+    from studiostem.pipeline.job import Job, JobStatus
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueuePanel
+    q = BatchQueue(device=CPU)
+    panel = QueuePanel(q)
+    qtbot.addWidget(panel)
+    panel.show()
+    a = Job(source=tmp_path / "a.wav", mode="2stem", exclude=set(),
+            output_dir=tmp_path, formats=("wav",))
+    a.status = JobStatus.RUNNING
+    a.stage = "분리"
+    a.progress = 0.4
+    b = Job(source=tmp_path / "b.wav", mode="2stem", exclude=set(),
+            output_dir=tmp_path, formats=("wav",))
+    b.status = JobStatus.DONE
+    q.add(a)
+    q.add(b)
+    panel._list.setCurrentIndex(panel._list.model().index(1, 0))  # B 선택
+    q.job_updated.emit(0)  # A의 진행 emit — 패널이 A로 전환되면 안 됨
+    assert "b.wav" in panel._detail_file.text(), "선택 작업 유지"

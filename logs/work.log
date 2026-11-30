@@ -350,3 +350,12 @@ TYPE: GPU(DirectML) 가속 가능성 실측 조사 (사용자 요청 보고)
 TARGET: .tmp/dml_worker.py, .tmp/dml_experiment.py, .tmp/dml_experiment_result.json
 DESCRIPTION: GPU가 빠를 것이라는 가설 검증 — 60초 샘플, 새 프로세스마다 DML 시도 6회 전부 성공(앱 내 누적 상태에선 3/13 → 프로세스 격리가 신뢰성 해결책임을 실증). 그러나 속도는 2-stem CPU RTF 0.54 vs DML 0.75~0.95(CPU가 1.4~1.8배 빠름), 6-stem 0.58 vs 0.61(동급). 웹 조사: onnxruntime-directml 1.24.4가 최신(이미 사용 중), DirectML EP는 유지보수 모드, AMD 전용 DirectML 드라이버 브랜치 존재. 결론: GPU 전환은 속도 이득 없음 — CPU 유지가 정답, 드라이버 대폭 개선 시 재평가.
 RESULT: 성공 (가설 기각 — 데이터로 결론)
+
+---
+[2026-11-30 14:22:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(구현), shell(pytest), subagent/oracle(최종 리뷰 실행 중), git
+TYPE: 작업별 단계 표시 + 상세 패널 (Task 1~2)
+TARGET: pipeline/job.py, pipeline/queue.py, ui/queue_panel.py, ui/main_window.py, tests 2종
+DESCRIPTION: Job.stage 필드 신설(분리/MR 합성/전사, 워커 기록) — 큐 행 텍스트에 '파일명 · 분리 43%' 형태로 반영, [MIDI 추출] 재큐 시 리셋. 큐 목록 하단 상세 패널 신설 — 선택 작업의 파일명·단계/진행률·산출물(디스크 존재 ✓/✗)·오류 상세, job_updated+선택 변경에 실시간 갱신(제거된 행 emit(-1) 무시). 플레이크 2건(test_done_loads_viewers 등)을 결과 기반 대기로 보강.
+RESULT: 성공 (커밋 d833a56·dba6239, 테스트 136/136 3회)

@@ -73,6 +73,7 @@ def process_job(job: Job, device: Device, cancel: Callable[[], bool],
         if (_integrity_bad(report) and device.backend != "cpu"):
             # NFR-02: 오류 판정 → CPU 정밀 모드로 자동 재처리 1회
             cpu = Device("cpu", -1, "CPU")
+            job.stage = "분리"  # 재처리 중 표시가 거짓("MR 합성")이 되지 않게
             stems = sep(buf, job.mode, cpu)
             if _cancelled():
                 job.status = JobStatus.CANCELLED
@@ -241,6 +242,7 @@ class BatchQueue(QObject):
         if job.status in (JobStatus.FAILED, JobStatus.CANCELLED):
             job.status = JobStatus.QUEUED
             job.error = None
+            job.stage = ""  # 재시도 — 단계 표시 리셋
             if not job.stems:  # 전사 재시도면 기존 WAV 산출물 목록 유지
                 job.outputs = ()
             job.progress = 0.0

@@ -156,8 +156,7 @@ def test_batchqueue_retry(tmp_path: Path, qtbot) -> None:
     q.jobs[0].status = JobStatus.FAILED
     q.retry(0)
     assert q.jobs[0].status == JobStatus.QUEUED
-    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000), \
-        "재시도는 큐를 자동 시작한다"
+    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
 
 
 def test_queue_processes_job_added_while_running(tmp_path: Path, qtbot) -> None:

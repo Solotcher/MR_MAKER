@@ -45,8 +45,8 @@ class QueueModel(QAbstractListModel):
         if not index.isValid() or role != Qt.ItemDataRole.DisplayRole:
             return None
         job = self._queue.jobs[index.row()]
-        meta = f" {job.stage or '처리 중'} {job.progress:.0%}" \
-            if job.status == JobStatus.RUNNING else ""
+        meta = (f" {job.stage} {job.progress:.0%}" if job.stage
+                else f" {job.progress:.0%}") if job.status == JobStatus.RUNNING else ""
         err = f" — {job.error}" if job.error else ""
         info = f" · {job.info}" if job.info else ""
         return f"{job.source.name}{info} · {_STATUS_KO[job.status]}{meta}{err}"
@@ -126,10 +126,12 @@ class QueuePanel(QWidget):
                   activated=lambda: self._remove_row(self._list.currentIndex().row()))
         lay.addWidget(self._list, 1)
         queue.jobs_reset.connect(self._update_empty)
-        queue.job_updated.connect(self._touch_detail)  # 상세 패널 실시간 갱신
+        queue.jobs_reset.connect(self._refresh_detail)
+        queue.job_updated.connect(self._refresh_detail)  # 선택 행 기준으로 갱신
         self._list.selectionModel().currentRowChanged.connect(
             lambda cur, _prev: self._touch_detail(cur.row()))
         self._update_empty()
+        self._refresh_detail()
         btn_row = QHBoxLayout()
         add_btn = QPushButton("파일 추가")
         add_btn.clicked.connect(self._pick_files)
@@ -144,6 +146,10 @@ class QueuePanel(QWidget):
     def _touch_empty(self, _row: int) -> None:
         self._update_empty()
 
+    def _refresh_detail(self, _row: int = -1) -> None:
+        """갱신은 항상 '현재 선택 행' 기준 — 진행 emit이 선택을 강탈하지 않는다."""
+        self._touch_detail(self._list.currentIndex().row())
+
     def _touch_detail(self, row: int) -> None:
         """선택 작업의 상세(단계/산출물/오류)를 갱신한다. row=-1이면 숨긴다."""
         jobs = self._queue.jobs
@@ -155,7 +161,8 @@ class QueuePanel(QWidget):
         self._detail_file.setText(job.source.name)
         state = _STATUS_KO[job.status]
         if job.status == JobStatus.RUNNING:
-            state = f"{job.stage or '처리 중'} {job.progress:.0%}"
+            state = f"{job.stage} {job.progress:.0%}" if job.stage \
+                else f"{job.progress:.0%}"
         elif job.status == JobStatus.FAILED and job.error:
             state = f"실패 — {job.error}"
         self._detail_state.setText(state)
