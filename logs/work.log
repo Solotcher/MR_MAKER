@@ -359,3 +359,12 @@ TYPE: 작업별 단계 표시 + 상세 패널 (Task 1~2)
 TARGET: pipeline/job.py, pipeline/queue.py, ui/queue_panel.py, ui/main_window.py, tests 2종
 DESCRIPTION: Job.stage 필드 신설(분리/MR 합성/전사, 워커 기록) — 큐 행 텍스트에 '파일명 · 분리 43%' 형태로 반영, [MIDI 추출] 재큐 시 리셋. 큐 목록 하단 상세 패널 신설 — 선택 작업의 파일명·단계/진행률·산출물(디스크 존재 ✓/✗)·오류 상세, job_updated+선택 변경에 실시간 갱신(제거된 행 emit(-1) 무시). 플레이크 2건(test_done_loads_viewers 등)을 결과 기반 대기로 보강.
 RESULT: 성공 (커밋 d833a56·dba6239, 테스트 136/136 3회)
+
+---
+[2026-11-30 15:10:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit(수정), shell(pytest), subagent/oracle(단계 표시 최종 리뷰), git
+TYPE: 작업 현황 표시 최종 리뷰 반영
+TARGET: ui/queue_panel.py, pipeline/queue.py, tests 2종
+DESCRIPTION: oracle 리뷰 — I-1: 상세 패널이 선택이 아닌 마지막 갱신 작업을 표시하던 것을 _refresh_detail(선택 행 기준)으로 수정(진행 emit이 선택을 강탈하지 않음). M-1: NFR-02 CPU 재처리 중 단계 표시 거짓 수정. M-2: retry 시 단계 리셋. M-3: 테스트 편집 사고(assert 유실 튜플) 2건 정리. M-4: RUNNING 폴백 텍스트 중복 제거.
+RESULT: 성공 (테스트 137/137)
