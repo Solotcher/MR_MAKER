@@ -195,7 +195,9 @@ def test_done_loads_viewers(qtbot, tmp_path: Path) -> None:
     win.export_bar.start_clicked.emit()
     qtbot.waitUntil(lambda: win.queue.jobs and
                     win.queue.jobs[0].status == JobStatus.DONE, timeout=20000)
-    assert "MR" in win.view_ab.track_names(), "완료 시 A/B 뷰어에 MR 로드"
+    # 상태 DONE 직후 시그널 전달과 경합하므로 결과(뷰어 로드)를 기다린다
+    qtbot.waitUntil(lambda: "MR" in win.view_ab.track_names(), timeout=10000), \
+        "완료 시 A/B 뷰어에 MR 로드"
     assert "vocals" in win.view_stems.track_names(), "완료 시 스템 뷰어에 스템 로드"
     assert set(win.player_stems._tracks) == set(STEMS_6)
 
@@ -382,3 +384,40 @@ def test_queue_row_shows_stage(qtbot, tmp_path: Path) -> None:
     model = panel._list.model()
     text = model.data(model.index(0, 0))
     assert "분리" in text and "40%" in text, "행에 단계+진행률"
+
+# ── 작업 상세 패널 (2026-11-28-job-stage-status Task 2) ───────────────────────
+
+def test_detail_panel_shows_selected_job(qtbot, tmp_path: Path) -> None:
+    from studiostem.pipeline.job import Job, JobStatus
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueuePanel
+    q = BatchQueue(device=CPU)
+    panel = QueuePanel(q)
+    qtbot.addWidget(panel)
+    panel.show()
+    src = tmp_path / "a.wav"
+    job = Job(source=src, mode="2stem", exclude=set(), output_dir=tmp_path,
+              formats=("wav",))
+    job.status = JobStatus.DONE
+    out = tmp_path / "a_MR.wav"
+    out.write_bytes(b"x")
+    job.outputs = (out,)
+    q.add(job)
+    panel._list.setCurrentIndex(panel._list.model().index(0, 0))
+    qtbot.waitUntil(lambda: "a.wav" in panel._detail_file.text(), timeout=2000)
+    assert "a_MR.wav ✓" in panel._detail_outputs.text(), "산출물+존재 표시"
+
+
+def test_detail_panel_survives_removed_selection(qtbot, tmp_path: Path) -> None:
+    from studiostem.pipeline.job import Job
+    from studiostem.pipeline.queue import BatchQueue
+    from studiostem.ui.queue_panel import QueuePanel
+    q = BatchQueue(device=CPU)
+    panel = QueuePanel(q)
+    qtbot.addWidget(panel)
+    job = Job(source=tmp_path / "b.wav", mode="2stem", exclude=set(),
+              output_dir=tmp_path, formats=("wav",))
+    q.add(job)
+    panel._list.setCurrentIndex(panel._list.model().index(0, 0))
+    q.remove(0)
+    panel._touch_detail(-1)  # 제거 후 emit(-1)이 와도 크래시 없이 무시

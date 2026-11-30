@@ -98,6 +98,24 @@ class QueuePanel(QWidget):
         self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._list.customContextMenuRequested.connect(self._context_menu)
+        # ── 상세 패널: 선택 작업의 단계/진행률/산출물/오류 ─────────────────────
+        detail = QWidget()
+        d_lay = QVBoxLayout(detail)
+        d_lay.setContentsMargins(4, 4, 4, 4)
+        d_lay.setSpacing(4)
+        self._detail_file = QLabel("")
+        self._detail_state = QLabel("")
+        self._detail_state.setProperty("role", "secondary")
+        self._detail_outputs = QLabel("")
+        self._detail_outputs.setProperty("role", "muted")
+        self._detail_outputs.setWordWrap(True)
+        d_lay.addWidget(self._detail_file)
+        d_lay.addWidget(self._detail_state)
+        d_lay.addWidget(self._detail_outputs)
+        self._detail = detail
+        lay.addWidget(detail)
+        self._detail.setVisible(False)
+
         self._empty_hint = QLabel("음원·영상 파일을 여기에 끌어다 놓으세요", self._list)
         self._empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._empty_hint.setProperty("role", "muted")
@@ -108,7 +126,9 @@ class QueuePanel(QWidget):
                   activated=lambda: self._remove_row(self._list.currentIndex().row()))
         lay.addWidget(self._list, 1)
         queue.jobs_reset.connect(self._update_empty)
-        queue.job_updated.connect(self._touch_empty)  # 바운드 메서드 — 소멸 시 자동 해제
+        queue.job_updated.connect(self._touch_detail)  # 상세 패널 실시간 갱신
+        self._list.selectionModel().currentRowChanged.connect(
+            lambda cur, _prev: self._touch_detail(cur.row()))
         self._update_empty()
         btn_row = QHBoxLayout()
         add_btn = QPushButton("파일 추가")
@@ -123,6 +143,25 @@ class QueuePanel(QWidget):
 
     def _touch_empty(self, _row: int) -> None:
         self._update_empty()
+
+    def _touch_detail(self, row: int) -> None:
+        """선택 작업의 상세(단계/산출물/오류)를 갱신한다. row=-1이면 숨긴다."""
+        jobs = self._queue.jobs
+        if row < 0 or row >= len(jobs):
+            self._detail.setVisible(False)
+            return
+        job = jobs[row]
+        self._detail.setVisible(True)
+        self._detail_file.setText(job.source.name)
+        state = _STATUS_KO[job.status]
+        if job.status == JobStatus.RUNNING:
+            state = f"{job.stage or '처리 중'} {job.progress:.0%}"
+        elif job.status == JobStatus.FAILED and job.error:
+            state = f"실패 — {job.error}"
+        self._detail_state.setText(state)
+        outs = "\n".join(
+            f"{p.name} {'✓' if p.exists() else '✗'}" for p in job.outputs)
+        self._detail_outputs.setText(outs or "산출물 없음")
 
     def _update_empty(self) -> None:
         """빈 큐일 때만 안내 문구를 목록 중앙에 표시한다."""
