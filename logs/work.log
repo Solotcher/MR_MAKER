@@ -368,3 +368,12 @@ TYPE: 작업 현황 표시 최종 리뷰 반영
 TARGET: ui/queue_panel.py, pipeline/queue.py, tests 2종
 DESCRIPTION: oracle 리뷰 — I-1: 상세 패널이 선택이 아닌 마지막 갱신 작업을 표시하던 것을 _refresh_detail(선택 행 기준)으로 수정(진행 emit이 선택을 강탈하지 않음). M-1: NFR-02 CPU 재처리 중 단계 표시 거짓 수정. M-2: retry 시 단계 리셋. M-3: 테스트 편집 사고(assert 유실 튜플) 2건 정리. M-4: RUNNING 폴백 텍스트 중복 제거.
 RESULT: 성공 (테스트 137/137)
+
+---
+[2026-11-30 15:40:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: edit/write(구현), shell(pytest), git
+TYPE: 중앙 탭(빠른 생성/스템/MIDI) 진행 표시 + 테마 보정
+TARGET: ui/progress_strip.py(신규), ui/main_window.py, ui/workspace.py, ui/theme.py, tests/test_ui.py
+DESCRIPTION: 왼쪽 큐가 아닌 중앙 탭 3곳에 ProgressStrip(현재 작업 파일명·단계·진행률 바) 추가 — job_updated/jobs_reset 시 선택이 아닌 '처리 중 작업(없으면 최근)' 기준 갱신. QProgressBar 스타일 누락으로 기본 파란색이던 것을 앰버 청크로 테마 통일.
+RESULT: 성공 (테스트 139/139, 커밋 포함)
