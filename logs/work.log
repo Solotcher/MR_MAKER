@@ -332,3 +332,21 @@ TYPE: exe 재빌드 + 스모크 (대기열 제거·백보컬 포함 최신)
 TARGET: dist/Studiostem/
 DESCRIPTION: 대기열 제거 기능과 백보컬 비율 리뷰 수정까지 포함한 최신 소스로 재빌드. 스모크 2건 모두 exit 0 — mp4 6-stem(영상→전사)과 실곡 mp3 2-stem(MR+전사).
 RESULT: 성공 (dist 최신화, EXIT6=0 EXIT2=0)
+
+---
+[2026-11-28 21:50:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(MusicXML 구조 검증 — XML 파싱·music21 재파싱)
+TYPE: 악보 산출물 호환성 확인 (읽기 전용)
+TARGET: .tmp/real_test/out/song_score.musicxml
+DESCRIPTION: 사용자 문의에 따라 실곡 산출물 검증 — score-partwise 4.0(music21 v10.5.2), 6파트·XML 음표 요소 10,338개, music21 재파싱 6파트 4,386노트 정상. 호환 답변: MuseScore/Sibelius/Finale/Dorico/Guitar Pro 8 등 MusicXML 표준 지원 프로그램에서 사용 가능. 주의: quantize=none 기본이라 표기가 촘촘할 수 있음(앱 양자화 또는 대상 프로그램에서 정리), 드럼은 GM 맵.
+RESULT: 성공 (표준 포맷 확인)
+
+---
+[2026-11-30 10:40:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(신선-프로세스 DML/CPU 실측 실험), websearch(exa — ORT/DML 최신 동향), edit(실험 스크립트)
+TYPE: GPU(DirectML) 가속 가능성 실측 조사 (사용자 요청 보고)
+TARGET: .tmp/dml_worker.py, .tmp/dml_experiment.py, .tmp/dml_experiment_result.json
+DESCRIPTION: GPU가 빠를 것이라는 가설 검증 — 60초 샘플, 새 프로세스마다 DML 시도 6회 전부 성공(앱 내 누적 상태에선 3/13 → 프로세스 격리가 신뢰성 해결책임을 실증). 그러나 속도는 2-stem CPU RTF 0.54 vs DML 0.75~0.95(CPU가 1.4~1.8배 빠름), 6-stem 0.58 vs 0.61(동급). 웹 조사: onnxruntime-directml 1.24.4가 최신(이미 사용 중), DirectML EP는 유지보수 모드, AMD 전용 DirectML 드라이버 브랜치 존재. 결론: GPU 전환은 속도 이득 없음 — CPU 유지가 정답, 드라이버 대폭 개선 시 재평가.
+RESULT: 성공 (가설 기각 — 데이터로 결론)
