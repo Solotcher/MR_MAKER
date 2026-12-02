@@ -386,3 +386,21 @@ TYPE: exe 재빌드 + 스모크 테스트
 TARGET: dist/Studiostem/Studiostem.exe
 DESCRIPTION: 중앙 탭 진행 스트립·앰버 테마 및 이전 단계 표시/상세 패널 커밋을 exe에 포함해 재빌드(약 7분). 스모크: 5초 mp4 → 6스템, 5초 mp3 → 2스템 실행, WAV·스템별 MID·통합 MIDI·MusicXML 산출 확인.
 RESULT: 성공 (두 스모크 모두 exit 0, 산출물 19개 생성)
+
+---
+[2026-12-02 10:00:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(출력물 조사), read(코드 확인)
+TYPE: 스템 수 차이 원인 진단 (read-only)
+TARGET: C:/Users/User/Music 두 작업 출력물, ui/workspace.py current_mode()
+DESCRIPTION: karencici(6스텝) vs back number(2스텝) 결과물 차이 원인 조사. 모드는 [변환 시작] 시점의 활성 워크스페이스 탭으로 결정됨(스텝 탭=6스텝, 빠른 생성/MIDI 탭=2스텝). back number는 11/30 13:34 빠른 생성 탭에서 2스텝으로 실행된 것. karencici x/ 폴더는 MR 재입력 실험물(vocals 0노트).
+RESULT: 진단 완료 — 자동 강등 아님, 실행 시 탭 선택 문제
+
+---
+[2026-12-02 10:10:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(탭 라벨 확인)
+TYPE: 모드 선택 방식 확인 (read-only)
+TARGET: ui/workspace.py addTab 라벨
+DESCRIPTION: 탭 라벨 확인 — [MR 빠른 생성]=2스텝, [멀티 스템 & 커스텀 믹스]=6스텝, [MIDI 추출]=2스텝. 변환 시작 시 활성 탭이 모드 결정.
+RESULT: 확인 완료
