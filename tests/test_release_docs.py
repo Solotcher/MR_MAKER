@@ -19,3 +19,17 @@ def test_model_download_script_targets_public_sources() -> None:
     t = (ROOT / "scripts" / "download_models.ps1").read_text(encoding="utf-8")
     assert "huggingface.co" in t, "공개 소스 URL"
     assert "assets/models" in t and "assets/beat_this" in t
+
+
+def test_readme_has_ko_en_and_legal_notice() -> None:
+    t = (ROOT / "README.md").read_text(encoding="utf-8")
+    for needle in ("StudioStem", "English", "한국어", "THIRD_PARTY_NOTICES",
+                   "download_models.ps1", "MIT"):
+        assert needle in t, f"README 누락: {needle}"
+    assert "사용자 책임" in t or "user responsibility" in t.lower()
+
+
+def test_no_personal_paths_in_public_docs() -> None:
+    for name in ("README.md", "THIRD_PARTY_NOTICES.md", "LICENSE"):
+        t = (ROOT / name).read_text(encoding="utf-8")
+        assert "C:\\Users\\User" not in t, f"개인 경로 노출: {name}"
