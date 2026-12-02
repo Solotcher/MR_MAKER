@@ -224,7 +224,8 @@ def test_progress_updates_emit(tmp_path: Path, qtbot, monkeypatch) -> None:
     q.job_updated.connect(lambda r: received.append(r))
     q.add(_job(tmp_path, "pg"))
     q.start()
-    qtbot.waitUntil(lambda: q.jobs[0].status == JobStatus.DONE, timeout=10000)
+    # 상태 DONE은 워커 스레드에서 먼저 보이므로, queued emit 전달 완료(결과)를 기다린다
+    qtbot.waitUntil(lambda: received.count(0) >= 2, timeout=10000)
     assert received.count(0) >= 2, "진행 중 업데이트 발신"
     assert q.jobs[0].progress == 1.0
 
