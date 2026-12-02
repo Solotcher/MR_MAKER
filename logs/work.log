@@ -431,3 +431,12 @@ TYPE: 명시적 모드 선택기 구현 (Task 1~2)
 TARGET: ui/export_bar.py, ui/main_window.py, ui/workspace.py, tests/test_ui.py
 DESCRIPTION: [변환 시작] 옆 모드 콤보 신설(기본 2스텝, itemData 2stem/6stem) — add_files가 export_bar.mode()를 사용해 탭 기반 모드 결정 제거. workspace.current_mode·MODE_* 삭제(데드코드 0건 grep 확인), 빠른 생성 탭 라벨 중립화. TDD: 신규 3건 RED(AttributeError)→GREEN, 기존 current_mode 단언 1줄 제거. 오프스크린 프로브로 3탭 콤보 노출·탭 전환 무관 값 유지 실측.
 RESULT: 성공 (테스트 142/142, 커밋 bf3ddb0, 최종 리뷰 대기)
+
+---
+[2026-12-02 12:10:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: skill(executing-plans/test-driven-development), edit(수정), shell(pytest), subagent/oracle(최종 리뷰 2회), git
+TYPE: 모드 선택기 최종 리뷰 반영
+TARGET: ui/workspace.py, ui/export_bar.py, tests/test_ui.py
+DESCRIPTION: oracle 리뷰 — I-1: 빠른 생성 탭 라벨이 모드 스냅샷(대기열 추가 시점 고정)과 반대 순서를 안내하는 함정 → '하단에서 모드와 포맷을 고른 뒤 추가' 문장으로 교체. M-1: 콤보 툴팁에 적용 시점 명시. M-2: mode/set_mode docstring 계약 명시. 추가: 콤보 라벨 스텝→스템 오탈자 정정. 순서·툴팁을 고정하는 회귀 테스트 1건 RED→GREEN.
+RESULT: 성공 (테스트 143/143, 리뷰 판정 Important 1건 전부 반영)
