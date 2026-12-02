@@ -33,3 +33,10 @@ def test_no_personal_paths_in_public_docs() -> None:
     for name in ("README.md", "THIRD_PARTY_NOTICES.md", "LICENSE"):
         t = (ROOT / name).read_text(encoding="utf-8")
         assert "C:\\Users\\User" not in t, f"개인 경로 노출: {name}"
+
+
+def test_no_shortcut_files_tracked() -> None:
+    import subprocess
+    out = subprocess.run(["git", "ls-files"], cwd=ROOT,
+                         capture_output=True, text=True).stdout
+    assert ".lnk" not in out, "바로가기 파일 추적 중"
