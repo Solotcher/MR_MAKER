@@ -18,7 +18,8 @@ dependencies = [
     "scikit-learn",
     "scipy",
     "music21",
-    "torch==2.15.0+cpu",
+    # Windows PyPI 휠은 CPU 전용. "+cpu" 로컬 버전은 PyPI에 없으므로 쓰지 않는다.
+    "torch==2.15.0",
     "beat-this",
     "adtof-pytorch @ git+https://github.com/xavriley/ADTOF-pytorch",
 ]

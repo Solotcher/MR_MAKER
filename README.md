@@ -45,6 +45,12 @@ powershell -ExecutionPolicy Bypass -File scripts\download_models.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1   # exe 빌드 → dist\Studiostem\
 ```
 
+### 테스트 (개발자)
+```powershell
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pytest
+```
+
 ### 라이선스
 - 이 프로젝트: **MIT** ([LICENSE](LICENSE))
 - 제3자·모델 고지: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (PySide6 LGPL-3.0 포함)
@@ -90,6 +96,12 @@ powershell -ExecutionPolicy Bypass -File scripts\download_models.ps1
 ```powershell
 .venv\Scripts\python -m studiostem.app
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1   # → dist\Studiostem\
+```
+
+### Tests (developers)
+```powershell
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pytest
 ```
 
 ### License
