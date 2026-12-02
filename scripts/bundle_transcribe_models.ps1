@@ -1,7 +1,5 @@
-# beat-this 체크포인트를 assets/beat_this/로 번들한다 (NFR-03 오프라인).
-# 소스: torch.hub 캐시(~/.cache/torch/hub/checkpoints). beat-this의 load_checkpoint는
-# 로컬 경로 우선 해석이므로 번들 경로를 File2Beats(checkpoint_path=...)에 지정하면
-# 네트워크 없이 동작한다.
+# [내부용] 로컬 torch.hub 캐시에서 beat_this 체크포인트를 assets/beat_this/로 복사.
+# 공개 배포 사용자는 scripts/download_models.ps1을 사용하라.
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 

@@ -1,6 +1,5 @@
-# assets/models/ 에 HF 캐시 구조(실제 파일 스냅샷)로 모델을 번들링한다.
-# 소스: 스파이크가 받은 .tmp/spike/models (HF 캐시). 스냅샷의 심링크 대신
-# 실제 파일을 넣어 Windows 복사 시 심링크 깨짐을 회피한다. (NFR-03 오프라인)
+# [내부용] 로컬 HF 캐시(.tmp/spike/models)에서 assets/models/로 복사한다.
+# 공개 배포 사용자는 scripts/download_models.ps1을 사용하라.
 $ErrorActionPreference = "Stop"
 $src = ".tmp/spike/models"
 $dst = "assets/models"

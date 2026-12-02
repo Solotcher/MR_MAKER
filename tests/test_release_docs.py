@@ -13,3 +13,9 @@ def test_third_party_notices_covers_all_deps() -> None:
     for needle in ("PySide6", "LGPL", "basic_pitch", "Apache", "beat_this",
                    "StemSplitio", "adtof", "FFmpeg", "imageio-ffmpeg"):
         assert needle in t, f"고지 누락: {needle}"
+
+
+def test_model_download_script_targets_public_sources() -> None:
+    t = (ROOT / "scripts" / "download_models.ps1").read_text(encoding="utf-8")
+    assert "huggingface.co" in t, "공개 소스 URL"
+    assert "assets/models" in t and "assets/beat_this" in t
