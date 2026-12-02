@@ -23,7 +23,7 @@ class Workspace(QTabWidget):
         # 탭 0: MR 빠른 생성
         quick = QWidget()
         quick_lay = QVBoxLayout(quick)
-        quick_lay.addWidget(QLabel("음원을 대기열에 추가한 뒤 하단에서 모드와 포맷을 고르고 시작하세요."))
+        quick_lay.addWidget(QLabel("하단에서 모드와 포맷을 고른 뒤 음원을 대기열에 추가하고 [변환 시작]을 누르세요."))
         quick_lay.addLayout(self.ratio_row())
         self.addTab(quick, "MR 빠른 생성")
         # 탭 1: 멀티 스템 & 커스텀 믹스

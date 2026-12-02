@@ -422,3 +422,12 @@ TYPE: OVAN Flower MR-only 원인 진단 (read-only)
 TARGET: C:/Users/User/Music/OVAN - Flower
 DESCRIPTION: 오반 Flower 출력 조사 — midi/에 vocals+instrumental 2트랙만 있고 6스텝 wav 폴더 없음 = 2스텝 모드로 실행된 것(2스텝은 원래 MR.wav만 출력). 곡 고유 문제 아니고 11/30 17:40·12/02 09:43 두 작업 모두 활성 탭이 멀티 스텝이 아니었던 것(탭 기반 모드 결정 — 계획 중인 선택기로 해소).
 RESULT: 진단 완료
+
+---
+[2026-12-02 11:30:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: skill(brainstorming/writing-plans/executing-plans/test-driven-development), edit(구현), shell(pytest·오프스크린 프로브), subagent/oracle(최종 리뷰 실행 중), git
+TYPE: 명시적 모드 선택기 구현 (Task 1~2)
+TARGET: ui/export_bar.py, ui/main_window.py, ui/workspace.py, tests/test_ui.py
+DESCRIPTION: [변환 시작] 옆 모드 콤보 신설(기본 2스텝, itemData 2stem/6stem) — add_files가 export_bar.mode()를 사용해 탭 기반 모드 결정 제거. workspace.current_mode·MODE_* 삭제(데드코드 0건 grep 확인), 빠른 생성 탭 라벨 중립화. TDD: 신규 3건 RED(AttributeError)→GREEN, 기존 current_mode 단언 1줄 제거. 오프스크린 프로브로 3탭 콤보 노출·탭 전환 무관 값 유지 실측.
+RESULT: 성공 (테스트 142/142, 커밋 bf3ddb0, 최종 리뷰 대기)

@@ -47,9 +47,9 @@ class ExportBar(QWidget):
         action_row.setSpacing(12)
         # 모드는 탭이 아니라 여기서 명시 선택(2026-12-02 설계) — 시작 전 마지막으로 보는 자리
         self._mode = QComboBox()
-        self._mode.addItem("MR 빠른 생성 (2스텝)", "2stem")
-        self._mode.addItem("멀티 스텝 (6스텝)", "6stem")
-        self._mode.setToolTip("변환 모드 — 탭과 무관하게 이 선택이 적용됩니다")
+        self._mode.addItem("MR 빠른 생성 (2스템)", "2stem")
+        self._mode.addItem("멀티 스템 (6스템)", "6stem")
+        self._mode.setToolTip("변환 모드 — 워크스페이스 탭과 무관하며, 음원을 대기열에 추가하는 시점의 선택이 적용됩니다")
         action_row.addWidget(QLabel("모드:"))
         action_row.addWidget(self._mode)
         action_row.addStretch(1)
@@ -69,10 +69,11 @@ class ExportBar(QWidget):
         return tuple(fmt for fmt, cb in self._checks.items() if cb.isChecked())
 
     def mode(self) -> str:
-        """선택된 변환 모드("2stem"|"6stem") — 큐 등록 시 사용."""
+        """선택된 변환 모드("2stem"|"6stem") 반환 — add_files가 큐 등록 시점에 Job에 고정."""
         return self._mode.currentData()
 
     def set_mode(self, mode: str) -> None:
+        """해당 모드를 콤보에서 선택(테스트/설정 복원용). 알 수 없는 값은 무시."""
         idx = self._mode.findData(mode)
         if idx >= 0:
             self._mode.setCurrentIndex(idx)

@@ -504,3 +504,15 @@ def test_add_files_respects_exclude_gate(qtbot, tmp_path: Path) -> None:
     win.export_bar.set_mode("2stem")
     win.add_files([tmp_path / "b.wav"])
     assert win.queue.jobs[1].exclude == {"vocals"}, "2스텝은 vocals 제외 고정"
+
+def test_mode_guidance_order_and_tooltip(qtbot) -> None:
+    """안내 순서 = 스냅샷 순서(리뷰 I-1): 모드를 '고른 뒤' 추가하도안 안내, 툴팁도 추가 시점 명시."""
+    from PySide6.QtWidgets import QLabel
+
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    texts = " ".join(l.text() for l in win.workspace.findChildren(QLabel))
+    assert "고른 뒤" in texts and "추가" in texts, "선택 먼저 안내"
+    assert texts.index("고른 뒤") < texts.index("추가"), "선택이 추가보다 앞"
+    assert "대기열에 추가하는 시점" in win.export_bar._mode.toolTip(), "툴팁에 적용 시점 명시"
+    assert "2스템" not in texts, "스텝 오탈자 없음(스템 통일)"
