@@ -8,8 +8,6 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
 
 from studiostem.separation.engine import STEMS_6
 
-MODE_2STEM = "2stem"
-MODE_6STEM = "6stem"
 DEFAULT_EXCLUDE = {"vocals", "guitar"}  # FR-03-1: 보컬+기타 제외 반주 기본값
 
 _QUANTIZE_LABELS = [("none", "없음(원본 타이밍)"), ("8th", "1/8박"), ("16th", "1/16박")]
@@ -25,7 +23,7 @@ class Workspace(QTabWidget):
         # 탭 0: MR 빠른 생성
         quick = QWidget()
         quick_lay = QVBoxLayout(quick)
-        quick_lay.addWidget(QLabel("음원을 대기열에 추가하면 보컬/MR 2-스템으로 분리합니다."))
+        quick_lay.addWidget(QLabel("음원을 대기열에 추가한 뒤 하단에서 모드와 포맷을 고르고 시작하세요."))
         quick_lay.addLayout(self.ratio_row())
         self.addTab(quick, "MR 빠른 생성")
         # 탭 1: 멀티 스템 & 커스텀 믹스
@@ -91,9 +89,6 @@ class Workspace(QTabWidget):
     def vocal_ratio(self) -> float:
         """보컬 잔류 비율(0.0~1.0) — 두 탭 슬라이더의 공유 값."""
         return self._ratio_sliders[0].value() / 100.0
-
-    def current_mode(self) -> str:
-        return MODE_6STEM if self.currentIndex() == 1 else MODE_2STEM
 
     def quantize(self) -> str:
         """선택된 양자화 그리드(FR-04-2): none|8th|16th."""

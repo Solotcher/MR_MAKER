@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 _DEFAULT_DIR = Path.home() / "Music" / "StudioStem"
 
@@ -45,6 +45,14 @@ class ExportBar(QWidget):
 
         action_row = QHBoxLayout()
         action_row.setSpacing(12)
+        # 모드는 탭이 아니라 여기서 명시 선택(2026-12-02 설계) — 시작 전 마지막으로 보는 자리
+        self._mode = QComboBox()
+        self._mode.addItem("MR 빠른 생성 (2스텝)", "2stem")
+        self._mode.addItem("멀티 스텝 (6스텝)", "6stem")
+        self._mode.setToolTip("변환 모드 — 탭과 무관하게 이 선택이 적용됩니다")
+        action_row.addWidget(QLabel("모드:"))
+        action_row.addWidget(self._mode)
+        action_row.addStretch(1)
         start = QPushButton("변환 시작")
         start.setObjectName("primary")  # 주 액션 단 하나
         start.clicked.connect(self.start_clicked.emit)
@@ -59,6 +67,15 @@ class ExportBar(QWidget):
     def options(self) -> tuple[str, ...]:
         """체크된 출력 포맷 순서대로 반환(FR-05-2)."""
         return tuple(fmt for fmt, cb in self._checks.items() if cb.isChecked())
+
+    def mode(self) -> str:
+        """선택된 변환 모드("2stem"|"6stem") — 큐 등록 시 사용."""
+        return self._mode.currentData()
+
+    def set_mode(self, mode: str) -> None:
+        idx = self._mode.findData(mode)
+        if idx >= 0:
+            self._mode.setCurrentIndex(idx)
 
     def set_checked(self, formats: tuple[str, ...] | list[str]) -> None:
         for fmt, cb in self._checks.items():

@@ -50,8 +50,6 @@ def test_workspace_tabs_present(qtbot) -> None:
 def test_workspace_exclude_from_checkboxes(qtbot) -> None:
     ws = Workspace()
     qtbot.addWidget(ws)
-    ws.setCurrentIndex(1)  # 멀티 스템 탭
-    assert ws.current_mode() == "6stem"
     assert ws.exclude() == {"vocals", "guitar"}, "기본 제외: vocals+guitar(FR-03-1)"
 
 
@@ -474,3 +472,35 @@ def test_center_progress_tracks_current_job(qtbot, tmp_path: Path) -> None:
     job.progress = 1.0
     win._update_center_progress()
     assert strip._bar.value() == 100 and "완료" in strip._label.text()
+
+# ── 명시적 모드 선택기 (2026-12-02-explicit-mode-selector Task 1) ─────────────
+
+def test_export_bar_mode_selector(qtbot) -> None:
+    bar = ExportBar()
+    qtbot.addWidget(bar)
+    assert bar.mode() == "2stem", "기본 2스텝"
+    bar.set_mode("6stem")
+    assert bar.mode() == "6stem"
+
+
+def test_add_files_uses_bar_mode_not_tab(qtbot, tmp_path: Path) -> None:
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    win.export_bar.set_mode("6stem")
+    win.workspace.setCurrentIndex(0)  # 빠른 생성 탭 — 모드와 무관해야 함
+    win.add_files([tmp_path / "a.wav"])
+    assert win.queue.jobs[0].mode == "6stem", "탭이 아닌 바 모드"
+    win.export_bar.set_mode("2stem")
+    win.add_files([tmp_path / "b.wav"])
+    assert win.queue.jobs[1].mode == "2stem"
+
+
+def test_add_files_respects_exclude_gate(qtbot, tmp_path: Path) -> None:
+    win = MainWindow(device=CPU)
+    qtbot.addWidget(win)
+    win.export_bar.set_mode("6stem")
+    win.add_files([tmp_path / "a.wav"])
+    assert win.queue.jobs[0].exclude == {"vocals", "guitar"}, "6스텝은 탭 체크박스 값"
+    win.export_bar.set_mode("2stem")
+    win.add_files([tmp_path / "b.wav"])
+    assert win.queue.jobs[1].exclude == {"vocals"}, "2스텝은 vocals 제외 고정"

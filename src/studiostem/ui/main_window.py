@@ -241,7 +241,7 @@ class MainWindow(QMainWindow):
         """DnD/파일 대화상자 공통 진입점. 지원 포맷만 등록(FR-02-1)."""
         from studiostem.audio.io import SUPPORTED_EXTS
 
-        mode = self.workspace.current_mode()
+        mode = self.export_bar.mode()  # 모드는 시작 바의 명시 선택 — 탭과 무관
         exclude = self.workspace.exclude() if mode == "6stem" else {"vocals"}
         formats = self.export_bar.options()
         out_dir = self.export_bar.output_dir()

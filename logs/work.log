@@ -404,3 +404,21 @@ TYPE: 모드 선택 방식 확인 (read-only)
 TARGET: ui/workspace.py addTab 라벨
 DESCRIPTION: 탭 라벨 확인 — [MR 빠른 생성]=2스텝, [멀티 스템 & 커스텀 믹스]=6스텝, [MIDI 추출]=2스텝. 변환 시작 시 활성 탭이 모드 결정.
 RESULT: 확인 완료
+
+---
+[2026-12-02 10:35:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: read(글로벌 룰 3종·코드), skill(brainstorming/writing-plans), write(설계·계획 문서), shell(영향 범위 grep), git
+TYPE: 명시적 모드 선택기 설계·계획 수립 (보고용)
+TARGET: docs/superpowers/specs/2026-12-02-explicit-mode-selector.md, docs/superpowers/plans/2026-12-02-explicit-mode-selector.md
+DESCRIPTION: 사고 원인(탭 기반 모드 결정) 해소를 위한 1번안 설계 — ExportBar 액션 행에 모드 콤보(기본 2스텝), main_window가 export_bar.mode() 사용, workspace.current_mode·MODE_* 삭제, 탭 라벨 중립화. 접근 3종 비교, Review Focus 4건(탭 잔재·데드코드·기본값 회귀·제외 게이트) 테스트 고정. 기존 테스트 영향 1건(test_workspace_exclude_from_checkboxes) 확인.
+RESULT: 성공 (문서 2건 커밋, 구현 전 승인 대기)
+
+---
+[2026-12-02 10:50:00]
+MODEL: DeepSeek V4.1 Flash Free
+MCP: shell(출력물 조사)
+TYPE: OVAN Flower MR-only 원인 진단 (read-only)
+TARGET: C:/Users/User/Music/OVAN - Flower
+DESCRIPTION: 오반 Flower 출력 조사 — midi/에 vocals+instrumental 2트랙만 있고 6스텝 wav 폴더 없음 = 2스텝 모드로 실행된 것(2스텝은 원래 MR.wav만 출력). 곡 고유 문제 아니고 11/30 17:40·12/02 09:43 두 작업 모두 활성 탭이 멀티 스텝이 아니었던 것(탭 기반 모드 결정 — 계획 중인 선택기로 해소).
+RESULT: 진단 완료
