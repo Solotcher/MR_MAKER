@@ -1,4 +1,4 @@
-# StudioStem AI 빌드 스크립트 (Task 9).
+﻿# StudioStem AI 빌드 스크립트 (Task 9).
 # 사전 조건: .venv (Python 3.11, pyproject deps 설치 + onnxruntime-directml 재설치),
 #            assets/models 번들(scripts/bundle_models.ps1)
 $ErrorActionPreference = "Stop"
