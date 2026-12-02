@@ -1,0 +1,15 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_license_is_mit() -> None:
+    text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert "MIT License" in text and "Permission is hereby granted" in text
+
+
+def test_third_party_notices_covers_all_deps() -> None:
+    t = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    for needle in ("PySide6", "LGPL", "basic_pitch", "Apache", "beat_this",
+                   "StemSplitio", "adtof", "FFmpeg", "imageio-ffmpeg"):
+        assert needle in t, f"고지 누락: {needle}"
