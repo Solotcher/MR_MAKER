@@ -26,7 +26,7 @@ Windows 로컬에서 **음원·영상 → 2/6-스템 분리 + 트랙별 MIDI 채
 ### 설치
 ```powershell
 git clone <이 저장소 URL>
-cd MRM
+cd MR_MAKER
 python -m venv .venv
 .venv\Scripts\python -m pip install -e .
 # 중요: demucs-onnx가 onnxruntime을 덮어쓰므로 마지막에 재설치
@@ -79,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1   # exe 빌드 → di
 ### Install
 ```powershell
 git clone <this repo URL>
-cd MRM
+cd MR_MAKER
 python -m venv .venv
 .venv\Scripts\python -m pip install -e .
 # Important: demucs-onnx overwrites onnxruntime, so reinstall last
