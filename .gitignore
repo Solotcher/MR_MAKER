@@ -24,3 +24,8 @@ assets/beat_this/
 
 # 작업 로그 — 로컬 기록 유지, 공개 저장소 미추적
 logs/
+
+# 실수 방지 — 시크릿(.env)과 Windows 탐색기 잔재
+.env
+Thumbs.db
+Desktop.ini
