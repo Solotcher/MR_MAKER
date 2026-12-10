@@ -5,7 +5,10 @@ Windows 로컬에서 **음원·영상 → 2/6-스템 분리 + 트랙별 MIDI 채
 오프라인으로 처리합니다.
 
 > **이 프로젝트는 100% AI(코딩 에이전트)로 개발되었습니다.**
-> This project was developed 100% by AI (coding agents).
+> 개발에 사용된 AI: DeepSeek V4.1 Flash · GLM-5.3 Flash
+>
+> This project was developed 100% by AI (coding agents):
+> DeepSeek V4.1 Flash · GLM-5.3 Flash.
 
 [한국어](#한국어) · [English](#english)
 
