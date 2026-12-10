@@ -4,6 +4,9 @@ Windows 로컬에서 **음원·영상 → 2/6-스템 분리 + 트랙별 MIDI 채
 데스크톱 앱입니다. MR(반주) 생성부터 DAW(Cubase 등) 가져오기용 MIDI·MusicXML까지
 오프라인으로 처리합니다.
 
+> **이 프로젝트는 100% AI(코딩 에이전트)로 개발되었습니다.**
+> This project was developed 100% by AI (coding agents).
+
 [한국어](#한국어) · [English](#english)
 
 ---
@@ -17,6 +20,18 @@ Windows 로컬에서 **음원·영상 → 2/6-스템 분리 + 트랙별 MIDI 채
 - **보컬 잔류 비율** — 0~100% 슬라이더로 MR에 백보컬을 원하는 만큼 남김
 - **큐 관리** — 개별 제거/전체 비우기, 작업별 단계·진행률·산출물 상세 패널
 - **CPU 우선** — GPU(DML)는 수동 선택, 실측상 CPU가 더 빠른 구간이 많음
+
+### 사용된 AI 모델
+앱 추론에 사용하는 오픈소스 모델 — 가중치는 `scripts/download_models.ps1`로 별도 다운로드:
+
+| 모델 | 용도 | 출처 |
+|---|---|---|
+| HT-Demucs (ONNX, 4/6-stem) | 음원 분리 (보컬·MR / 6스템) | StemSplitio (Hugging Face) |
+| Basic Pitch | 멜로디·화성 MIDI 전사 | Spotify |
+| beat_this | 비트·다운비트 추적 | CPJKU |
+| ADTOF-pytorch | 드럼 MIDI 전사 | xavriley (GitHub) |
+
+라이선스·출처 상세: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ### 요구사항
 - Windows 10/11 (x64)
@@ -70,6 +85,18 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1   # exe 빌드 → di
 - **Vocal retention ratio** — 0–100% slider keeps as much backing vocal in the MR as you want
 - **Queue management** — remove one/clear all, per-job stage·progress·outputs detail panel
 - **CPU-first** — GPU (DML) is a manual option; CPU is faster on several workloads by measurement
+
+### AI models used
+Open-source models used for inference — weights are downloaded separately via `scripts/download_models.ps1`:
+
+| Model | Purpose | Source |
+|---|---|---|
+| HT-Demucs (ONNX, 4/6-stem) | Music separation (vocals/MR / 6 stems) | StemSplitio (Hugging Face) |
+| Basic Pitch | Melody & harmony MIDI transcription | Spotify |
+| beat_this | Beat / downbeat tracking | CPJKU |
+| ADTOF-pytorch | Drum MIDI transcription | xavriley (GitHub) |
+
+License & source details: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ### Requirements
 - Windows 10/11 (x64)
