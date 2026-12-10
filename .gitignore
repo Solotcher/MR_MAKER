@@ -1,5 +1,6 @@
-# SDD 스크래치 워크스페이스
+# SDD 스크래치 워크스페이스 — 로컬 전용, 공개 저장소 미추적
 .superpowers/
+docs/superpowers/
 
 # Python
 __pycache__/
